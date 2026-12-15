@@ -1,0 +1,107 @@
+"""Semantic values accepted by the verbalizer; months are one-based."""
+
+from dataclasses import dataclass
+from datetime import date
+import re
+from typing import Literal, NamedTuple
+
+
+@dataclass(frozen=True, slots=True)
+class Number:
+	digits: str
+
+
+@dataclass(frozen=True, slots=True)
+class Money:
+	amount: str
+	currency: str
+
+
+@dataclass(frozen=True, slots=True)
+class Date:
+	year: int | None
+	month: int | None = None
+	day: int | None = None
+
+	def __post_init__(self) -> None:
+		if self.month is None and (self.year is None or self.day is not None):
+			raise ValueError("A date needs a year or month; a day needs a month")
+		date(
+			self.year if self.year is not None else 2000,
+			self.month if self.month is not None else 1,
+			self.day if self.day is not None else 1,
+		)
+
+
+def _check_seconds(value: str | None) -> None:
+	if value is not None and (
+		not re.fullmatch(r"[0-9]{1,2}(?:\.[0-9]+)?", value) or int(value.split(".")[0]) > 59
+	):
+		raise ValueError("Seconds must be between 0 and 59, with an optional decimal fraction")
+
+
+@dataclass(frozen=True, slots=True)
+class Time:
+	hour: int
+	minute: int = 0
+	second: str | None = None
+	meridiem: Literal["am", "pm"] | None = None
+	utc_offset: int | None = None
+	exact: bool = True
+
+	def __post_init__(self) -> None:
+		_check_seconds(self.second)
+		if not 0 <= self.hour <= 24 or not 0 <= self.minute <= 59:
+			raise ValueError("Invalid clock time")
+		if self.hour == 24 and (self.minute or self.second and self.second.strip("0.")):
+			raise ValueError("Only midnight can use hour 24")
+		if self.meridiem is not None and (self.meridiem not in ("am", "pm") or not 1 <= self.hour <= 12):
+			raise ValueError("AM/PM requires an hour from 1 to 12")
+		if self.utc_offset is not None and abs(self.utc_offset) > 14 * 60:
+			raise ValueError("UTC offset exceeds 14 hours")
+
+
+@dataclass(frozen=True, slots=True)
+class Duration:
+	minutes: int
+	seconds: str = "0"
+	hours: int | None = None
+
+	def __post_init__(self) -> None:
+		_check_seconds(self.seconds)
+		if self.minutes < 0 or self.hours is not None and (self.hours < 0 or self.minutes > 59):
+			raise ValueError("Invalid duration")
+
+
+@dataclass(frozen=True, slots=True)
+class DateTime:
+	date: Date
+	time: Time
+
+
+@dataclass(frozen=True, slots=True)
+class Percent:
+	amount: str
+	per_mille: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Ratio:
+	left: int
+	right: int
+
+
+@dataclass(frozen=True, slots=True)
+class Pair:
+	first: Time | Duration
+	second: Time | Duration
+	relation: Literal["to", "of"]
+
+
+Value = Number | Money | Date | Time | DateTime | Duration | Percent | Ratio | Pair
+
+
+class Span(NamedTuple):
+	start: int
+	end: int
+	value: Value | None

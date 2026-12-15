@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "speech-normalizer"
+version = "0.1.0"
+description = "Deterministic text normalization for speech engines"
+requires-python = ">=3.11"
+readme = "README.md"
+license = "GPL-2.0-or-later"
+license-files = ["COPYING.txt"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["ruff>=0.14.5", "pyright>=1.1.407"]
+
+[project.urls]
+Repository = "https://github.com/cary-rowen/speech-normalizer"
+
+[tool.setuptools.packages.find]
+include = ["speech_normalizer*"]
+
+[tool.setuptools.package-data]
+speech_normalizer = ["py.typed"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+
+[tool.ruff.format]
+indent-style = "tab"
+line-ending = "lf"
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+include = ["speech_normalizer"]
