@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from ..values import Date, Duration, Ratio, Time
 
 DIGITS = "零一二三四五六七八九"
+VERSION_SEPARATOR = " 点 "
 _UNITS = ("", "十", "百", "千")
 
 

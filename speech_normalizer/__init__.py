@@ -13,5 +13,6 @@ from .values import (
 	Span as Span,
 	Time as Time,
 	Value as Value,
+	Version as Version,
 )
 from .verbalize import read as read

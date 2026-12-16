@@ -1,0 +1,21 @@
+0.12	零 点 一 二	zero point one two
+12.34	十二 点 三 四	twelve point three four
+0.1.12	零 点 一 点 一 二	zero dot one dot one two
+0.01.012	零 点 零 一 点 零 一 二	zero dot zero one dot zero one two
+2026.12.16	二 零 二 六 点 一 二 点 一 六	two zero two six dot one two dot one six
+03.04.2026	零 三 点 零 四 点 二 零 二 六	zero three dot zero four dot two zero two six
+2026.02.30	二 零 二 六 点 零 二 点 三 零	two zero two six dot zero two dot three zero
+v1.2.3.4	v一 点 二 点 三 点 四	vone dot two dot three dot four
+version 3.10	version 三 点 一 零	version three dot one zero
+package-0.1.12.zip	package-零 点 一 点 一 二.zip	package-zero dot one dot one two.zip
+192.168.1.1	192.168.1.1	192.168.1.1
+1.2.3.4	1.2.3.4	1.2.3.4
+-0.1.12	-0.1.12	-0.1.12
+1,2.3.4	1,2.3.4	1,2.3.4
+file.1.2.3	file.1.2.3	file.1.2.3
+abc1.2.3def	abc1.2.3def	abc1.2.3def
+buildv1.2.3	buildv1.2.3	buildv1.2.3
+_v1.2.3	_v1.2.3	_v1.2.3
+2026.12.16T08:05	2026.12.16T08:05	2026.12.16T08:05
+https://example.org/0.1.12	https://example.org/0.1.12	https://example.org/0.1.12
+v1.2.3@example.org	v1.2.3@example.org	v1.2.3@example.org

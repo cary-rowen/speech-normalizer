@@ -6,16 +6,27 @@ from typing import Literal
 
 from .parsing import parse
 from .recognize import TOKENS, ascii_digits
-from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Span, Time, Value
+from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Span, Time, Value, Version
 from .verbalize import language_for, read_value
 
 _DIGIT = re.compile(r"\d")
 
 Rule = Literal[
-	"number", "money", "date", "time", "duration", "datetime", "percent", "ratio", "time_range", "progress"
+	"number",
+	"version",
+	"money",
+	"date",
+	"time",
+	"duration",
+	"datetime",
+	"percent",
+	"ratio",
+	"time_range",
+	"progress",
 ]
 _VALUE_RULES: dict[type[Value], Rule] = {
 	Number: "number",
+	Version: "version",
 	Money: "money",
 	Date: "date",
 	Time: "time",
@@ -61,10 +72,20 @@ def scan(
 			if kind == "integer"
 			else parse(kind, match[0], text[max(0, start - 24) : start], currencies)
 		)
-		if isinstance(value, Number):
+		if isinstance(value, (Number, Version)):
 			left = text[start - 1] if start else ""
 			right = text[end : end + 1]
-			if (left and (left.isascii() and left.isalpha() or left == "_")) or (
+			version_prefix = (
+				isinstance(value, Version)
+				and left in ("v", "V")
+				and (
+					start == 1
+					or not (
+						text[start - 2].isascii() and (text[start - 2].isalnum() or text[start - 2] == "_")
+					)
+				)
+			)
+			if (left and (left.isascii() and left.isalpha() or left == "_") and not version_prefix) or (
 				right and (right.isascii() and right.isalpha() or right == "_")
 			):
 				value = None

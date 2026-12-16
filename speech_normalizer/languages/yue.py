@@ -4,6 +4,8 @@ from . import zh
 from .zh import pair as pair
 from ..values import Date, Duration, Ratio, Time
 
+VERSION_SEPARATOR = " 點 "
+
 CANTONESE = zh.Words(
 	groups="萬億兆",
 	point="點",

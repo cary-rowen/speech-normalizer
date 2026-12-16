@@ -11,6 +11,7 @@ from speech_normalizer import (
 	Ratio,
 	Span,
 	Time,
+	Version,
 	normalize,
 	read,
 	scan,
@@ -18,6 +19,15 @@ from speech_normalizer import (
 
 
 class NormalizerTests(unittest.TestCase):
+	def test_shared_versions(self):
+		rows = (Path(__file__).parent / "shared/versions.tsv").read_text(encoding="utf-8").splitlines()
+		for row in rows:
+			source, chinese, english = row.split("\t")
+			for locale, expected in (("zh-CN", chinese), ("en-US", english)):
+				for threshold in (2, 4, 9, 16):
+					with self.subTest(source=source, locale=locale, threshold=threshold):
+						self.assertEqual(normalize(source, locale, spell_from=threshold), expected)
+
 	def test_language_corpus(self):
 		for language, locale in (("zh", "zh-CN"), ("yue", "yue-Hant-HK"), ("en", "en-US")):
 			cases = json.loads(
@@ -80,9 +90,85 @@ class NormalizerTests(unittest.TestCase):
 		ratio = "比例" + source + ":2"
 		self.assertEqual(normalize(ratio, "zh-CN"), ratio)
 
+	def test_version_readings_and_boundaries(self):
+		for locale, expected in (
+			("zh-CN", "零 点 一 点 一 二"),
+			("yue-Hant-HK", "零 點 一 點 一 二"),
+			("en-US", "zero dot one dot one two"),
+		):
+			with self.subTest(locale=locale):
+				self.assertEqual(read(Version(("0", "1", "12")), locale), expected)
+				self.assertEqual(normalize("0.1.12", locale), expected)
+		self.assertEqual(normalize("v1.2.3.4", "en-US"), "vone dot two dot three dot four")
+		self.assertEqual(normalize("version 3.10", "en-US"), "version three dot one zero")
+		self.assertEqual(normalize("0.01.012", "en-US"), "zero dot zero one dot zero one two")
+		self.assertEqual(read(Version(("1", "1234")), "en-US", spell_from=4), "one dot one two three four")
+		for text in (
+			"192.168.1.1",
+			"1.2.3.4",
+			"03/04/2026",
+			"2026.12.16T08:05",
+			"version 2026-12-16",
+			"https://example.org/v1.2.3",
+			"www.example.org/0.1.12",
+			"v1.2.3@example.org",
+			"abc1.2.3def",
+			"buildv1.2.3",
+			"_v1.2.3",
+			"file.1.2.3",
+			"-0.1.12",
+			"1,2.3.4",
+		):
+			with self.subTest(text=text):
+				self.assertEqual(normalize(text, "en-US"), text)
+		self.assertEqual(normalize("2026.12.16", "zh-CN"), "二 零 二 六 点 一 二 点 一 六")
+		self.assertEqual(normalize("3.14", "zh-CN"), "三 点 一 四")
+		for parts in ((), ("1",), ("1", ""), ("-1", "2"), ("１", "2"), ("1", "x")):
+			with self.subTest(parts=parts), self.assertRaises(ValueError):
+				Version(parts)
+		text = "💬 NewAISound-0.1.12.nvda-addon"
+		spans = list(scan(text))
+		versions = [s for s in spans if isinstance(s.value, Version)]
+		self.assertEqual(len(versions), 1)
+		self.assertEqual(text[versions[0].start : versions[0].end], "0.1.12")
+		self.assertEqual(
+			[(s.start, s.end) for s in spans],
+			[(s.start, s.end) for s in scan(text, enabled_rules=ALL_RULES - {"version"})],
+		)
+		large = "1." + "2" * 10000 + ".3"
+		self.assertEqual(normalize(large, "en-US").count("two"), 10000)
+
+	def test_number_threshold_does_not_change_decimals_or_versions(self):
+		for threshold in (2, 4, 9, 16):
+			for source, expected in (
+				("0.12", "零 点 一 二"),
+				("12.34", "十二 点 三 四"),
+				("0.1.12", "零 点 一 点 一 二"),
+				("2026.12.16", "二 零 二 六 点 一 二 点 一 六"),
+				("03.04.2026", "零 三 点 零 四 点 二 零 二 六"),
+				("2026.02.30", "二 零 二 六 点 零 二 点 三 零"),
+				("2026-12-16", "二 零 二 六年十二月十六日"),
+				("2026/12/16", "二 零 二 六年十二月十六日"),
+				("2026年12月16日", "二 零 二 六年十二月十六日"),
+			):
+				with self.subTest(threshold=threshold, source=source):
+					self.assertEqual(normalize(source, "zh-CN", spell_from=threshold), expected)
+		for source in ("2026.12.16", "03.04.2026", "2026.02.30", "２０２６．１２．１６"):
+			with self.subTest(source=source):
+				self.assertIsInstance(list(scan(source))[0].value, Version)
+				self.assertEqual(normalize(source, "zh-CN", enabled_rules={"date"}), source)
+		self.assertEqual(
+			normalize("12345678", "en-US", spell_from=9),
+			"twelve million three hundred forty five thousand six hundred seventy eight",
+		)
+		self.assertEqual(
+			normalize("123456789", "en-US", spell_from=9), "one two three four five six seven eight nine"
+		)
+
 	def test_rule_selection_preserves_whole_expressions(self):
 		for rule, source in (
 			("number", "0012 3.50"),
+			("version", "NewAISound-0.1.12.nvda-addon"),
 			("money", "USD 12.05"),
 			("date", "2024-02-29"),
 			("time", "08:05"),

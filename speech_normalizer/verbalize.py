@@ -6,10 +6,13 @@ from typing import Protocol
 from .currencies import FRACTION_DIGITS
 from .languages import en, yue, zh
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Time, Value
+from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Time, Value, Version
 
 
 class _Language(Protocol):
+	@property
+	def VERSION_SEPARATOR(self) -> str: ...
+
 	def number(self, sign: str, whole: str, fraction: str | None, spell_whole: bool) -> str: ...
 	def money(self, sign: str, whole: str, fraction: str | None, minor: int, currency: str) -> str: ...
 	def percent(self, sign: str, whole: str, fraction: str | None, per_mille: bool) -> str: ...
@@ -42,6 +45,8 @@ def _amount(raw: object) -> tuple[str, str, str | None, bool]:
 
 
 def read_value(value: object, language: _Language, spell_from: int) -> str:
+	if isinstance(value, Version):
+		return language.VERSION_SEPARATOR.join(language.number("", part, None, True) for part in value.parts)
 	if isinstance(value, Number):
 		sign, whole, fraction, grouped = _amount(value.digits)
 		spell = (len(whole) > 1 and whole[0] == "0") or (
