@@ -32,6 +32,10 @@ line-length = 110
 indent-style = "tab"
 line-ending = "lf"
 
+[tool.ruff.lint]
+# Keep the project's Ruff 0.14 rule set stable when the development tool is upgraded.
+select = ["E4", "E7", "E9", "F"]
+
 [tool.pyright]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
