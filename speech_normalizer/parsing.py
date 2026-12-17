@@ -3,18 +3,16 @@
 from collections.abc import Mapping
 import re
 
-from .currencies import CURRENCY_ALIASES, FRACTION_DIGITS, SYMBOL_CURRENCIES
+from .money import parse_money
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Time, Value, Version
+from .values import Date, DateTime, Duration, Number, Percent, Ratio, Time, Value, Version
 
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
-_AMOUNT = re.compile(r"[+-]?(?:[0-9][0-9,.]*|\.[0-9]+)")
-_VERSION = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?:version|build|release|v))[ :：]*$", re.IGNORECASE)
+_VERSION = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?ai:version|build|release|v))[ :：]*$")
 _DURATION = re.compile(
-	r"(?:时长|時長|用时|用時|耗时|耗時|剩余|剩餘|已播放|(?<![A-Za-z0-9_])(?:duration|elapsed|remaining))[ :：]*$",
-	re.IGNORECASE,
+	r"(?:时长|時長|用时|用時|耗时|耗時|剩余|剩餘|已播放|(?<![A-Za-z0-9_])(?ai:duration|elapsed|remaining))[ :：]*$"
 )
-_RATIO = re.compile(r"(?:比例|比值|比分|(?<![A-Za-z0-9_])(?:ratio|score|odds))[ :：]*$", re.IGNORECASE)
+_RATIO = re.compile(r"(?:比例|比值|比分|(?<![A-Za-z0-9_])(?ai:ratio|score|odds))[ :：]*$")
 _TIME = re.compile(
 	r"([0-9]{1,3})(?:[:.]([0-9]{2})(?::([0-9]{2}(?:\.[0-9]+)?))?)?(?:\s*([ap])\.?m\.?)?(?:\s*(z|[+-][0-9]{2}:[0-9]{2}))?",
 	re.IGNORECASE,
@@ -44,6 +42,8 @@ def parse_date(raw: str, *, before: str = "") -> Date | None:
 		return None
 	try:
 		if labeled:
+			if any(len(part) > 2 for part in parts[-2:]):
+				return None
 			values = [int(part) for part in parts]
 			if "年" not in raw:
 				return Date(None, *values)
@@ -58,15 +58,19 @@ def parse_date(raw: str, *, before: str = "") -> Date | None:
 				parts = [parts[2], parts[0], parts[1]]
 			else:
 				return None
+		if parts[0].startswith("0") or len(parts[0]) != 4 or any(len(part) > 2 for part in parts[1:]):
+			return None
 		return Date(*map(int, parts))
 	except ValueError:
 		return None
 
 
 def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
-	raw = re.sub(r"[ \t]*:[ \t]*", ":", ascii_digits(raw))
+	raw = ascii_digits(raw)
 	exact = not raw.endswith(("点", "點", "时", "時"))
 	if re.search("[点點时時]", raw):
+		if ":" in raw:
+			return None
 		# Explicit hour/minute labels take precedence over the MM:SS duration convention.
 		duration = duration and not any(unit in raw for unit in "点點")
 		parts = re.split("[点點时時分秒]", raw.rstrip("分秒"))
@@ -89,6 +93,8 @@ def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
 			if meridiem or zone:
 				return None
 			return Duration(hours, str(minutes)) if second is None else Duration(minutes, second, hours)
+		if len(hour) > 2:
+			return None
 		offset = None
 		if zone:
 			offset = 0
@@ -109,48 +115,21 @@ def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
 		return None
 
 
-def _currency_code(label: str, currencies: Mapping[str, str]) -> str | None:
-	if label and label[-1] in SYMBOL_CURRENCIES and label[:-1].rstrip() in CURRENCY_ALIASES:
-		base, symbol = label[:-1].rstrip(), label[-1]
-		code = CURRENCY_ALIASES[base] or currencies.get(base)
-		if code not in SYMBOL_CURRENCIES[symbol]:
-			return None
-		label = base
-	return CURRENCY_ALIASES.get(label) or currencies.get(label)
-
-
-def parse_money(raw: str, currencies: Mapping[str, str]) -> Money | None:
-	match = _AMOUNT.search(raw)
-	if match is None or _NUMBER.fullmatch(match[0]) is None:
-		return None
-	prefix, suffix = raw[: match.start()].strip(), raw[match.end() :].strip()
-	amount = match[0]
-	if prefix.startswith(("-", "+")):
-		if amount.startswith(("-", "+")):
-			return None
-		amount, prefix = prefix[0] + amount, prefix[1:]
-	code = _currency_code(prefix or suffix, currencies)
-	if prefix and suffix:
-		suffix_code = _currency_code(suffix, currencies)
-		if prefix in SYMBOL_CURRENCIES and suffix_code in SYMBOL_CURRENCIES[prefix]:
-			code = suffix_code
-		elif code != suffix_code and code not in SYMBOL_CURRENCIES.get(suffix, ()):
-			return None
-	return Money(amount, code) if code in FRACTION_DIGITS else None
-
-
 def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Value | None:
+	original = raw
 	raw = ascii_digits(raw)
 	if kind in ("number", "date") and "." in raw and _VERSION.search(before):
 		return parse_version(raw, explicit=True)
 	if kind == "number":
-		return Number(raw) if raw.isdecimal() or _NUMBER.fullmatch(raw) else parse_version(raw)
+		return Number(original) if raw.isdecimal() or _NUMBER.fullmatch(raw) else parse_version(raw)
 	if kind == "money":
 		return parse_money(raw, currencies)
 	if kind in ("date", "datetime"):
 		if kind == "date":
 			return parse_version(raw) if "." in raw else parse_date(raw, before=before)
 		calendar, clock = re.split("[Tt]", raw)
+		if re.search(r"[aApP]", clock):
+			return None
 		calendar_value, clock_value = parse_date(calendar, before=before), parse_time(clock)
 		return (
 			DateTime(calendar_value, clock_value)
@@ -170,12 +149,16 @@ def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Va
 			# A bare negative offset also looks like a clock range; an ISO date disambiguates it.
 			if "-" in raw:
 				return None
-			return parse_time(raw, duration=bool(_DURATION.search(before)))
-		parts = re.split(r"[-~～至到]" if kind == "time_range" else r"[/／]", raw)
-		values = [parse_time(part.strip(), duration=kind == "duration") for part in parts]
-		if len(values) != 2 or values[0] is None or values[1] is None:
-			return None
-		return Pair(values[0], values[1], "to" if kind == "time_range" else "of")
+			value = parse_time(raw, duration=bool(_DURATION.search(before)))
+			if (
+				isinstance(value, Time)
+				and value.meridiem is None
+				and not any(unit in raw for unit in "点點时時")
+			):
+				return None
+			return value
+		# Colon sequences alone cannot distinguish clocks, citations, ratios or playback progress.
+		return None
 	if kind == "percent":
 		amount = raw[:-1].rstrip()
 		return Percent(amount, raw[-1] == "‰") if _NUMBER.fullmatch(amount) else None

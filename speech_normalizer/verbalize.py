@@ -44,14 +44,15 @@ def _amount(raw: object) -> tuple[str, str, str | None, bool]:
 	return match[1], (match[2] or match[3] or "0").replace(",", ""), match[4], match[2] is not None
 
 
-def read_value(value: object, language: _Language, spell_from: int) -> str:
+def read_value(value: object, language: _Language, spell_from: int, preserve_integers: bool = False) -> str:
 	if isinstance(value, Version):
 		return language.VERSION_SEPARATOR.join(language.number("", part, None, True) for part in value.parts)
 	if isinstance(value, Number):
-		sign, whole, fraction, grouped = _amount(value.digits)
-		spell = (len(whole) > 1 and whole[0] == "0") or (
-			fraction is None and not grouped and len(whole) >= spell_from
-		)
+		sign, whole, fraction, _ = _amount(value.digits)
+		if preserve_integers and fraction is None:
+			# The engine keeps contextual readings unless the caller requested digit spelling.
+			return language.number(sign, whole, None, True) if len(whole) >= spell_from else value.digits
+		spell = (len(whole) > 1 and whole[0] == "0") or len(whole) >= spell_from
 		return language.number(sign, whole, fraction, spell)
 	if isinstance(value, Money):
 		if value.currency not in FRACTION_DIGITS:
@@ -83,16 +84,27 @@ def read_value(value: object, language: _Language, spell_from: int) -> str:
 		if relation not in ("to", "of"):
 			raise ValueError(f"Unsupported pair relation: {relation!r}")
 		return language.pair(
-			read_value(value.first, language, spell_from),
-			read_value(value.second, language, spell_from),
+			read_value(value.first, language, spell_from, preserve_integers),
+			read_value(value.second, language, spell_from, preserve_integers),
 			value.relation,
 		)
 	raise TypeError(f"Cannot read {type(value).__name__}")
 
 
-def read(value: Value, locale: str, *, spell_from: int = 17) -> str:
-	"""Return the spoken form; ``spell_from`` only affects plain numbers."""
-	return read_value(value, language_for(locale), spell_from)
+def read(value: Value, locale: str, *, spell_from: int = 17, preserve_integers: bool = False) -> str:
+	"""Read a value, optionally leaving integers below ``spell_from`` to the consuming engine."""
+	return read_value(value, language_for(locale), spell_from, preserve_integers)
+
+
+def separate_words(spoken: str, left: str, right: str) -> str:
+	"""Keep generated Latin words from merging with adjoining source letters."""
+	if not spoken:
+		return spoken
+	if left.isascii() and left.isalpha() and spoken[0].isascii() and spoken[0].isalpha():
+		spoken = " " + spoken
+	if right.isascii() and right.isalpha() and spoken[-1].isascii() and spoken[-1].isalpha():
+		spoken += " "
+	return spoken
 
 
 def language_for(locale: str) -> _Language:

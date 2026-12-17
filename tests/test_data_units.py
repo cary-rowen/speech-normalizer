@@ -6,8 +6,8 @@ from speech_normalizer import ALL_RULES, Number, normalize, read, scan
 class DataUnitTests(unittest.TestCase):
 	def test_attached_data_units_respect_number_threshold(self):
 		for unit in (
-			"b",
-			"B",
+			"b/s",
+			"B/s",
 			"kb",
 			"KB",
 			"kB/s",
@@ -29,13 +29,17 @@ class DataUnitTests(unittest.TestCase):
 						with self.subTest(text=text, locale=locale, threshold=threshold):
 							self.assertEqual(
 								normalize(text, locale, spell_from=threshold),
-								read(Number(digits), locale, spell_from=threshold) + unit,
+								read(Number(digits), locale, spell_from=threshold)
+								+ (" " if locale == "en-US" else "")
+								+ unit,
 							)
 		self.assertEqual(normalize("222kb/s", "zh-CN", spell_from=2), "二 二 二kb/s")
 		self.assertEqual(normalize("222kb/s", "zh-CN", spell_from=4), "二百二十二kb/s")
 
 	def test_unit_suffix_does_not_unprotect_identifiers(self):
 		for text in (
+			"Room 12b",
+			"70B",
 			"file222kb",
 			"_222kb",
 			"v222kb",

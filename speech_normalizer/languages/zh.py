@@ -83,6 +83,7 @@ def integer(digits: str, groups: str = MANDARIN.groups) -> str:
 			pending_zero = True
 		if power and power % 4 == 0 and any(d != "0" for d in digits[max(0, i - 3) : i + 1]):
 			words.append(groups[power // 4 - 1])
+			pending_zero = False
 	return "".join(words)
 
 

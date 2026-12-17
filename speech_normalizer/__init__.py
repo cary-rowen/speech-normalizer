@@ -15,4 +15,4 @@ from .values import (
 	Value as Value,
 	Version as Version,
 )
-from .verbalize import read as read
+from .verbalize import read as read, separate_words as separate_words
