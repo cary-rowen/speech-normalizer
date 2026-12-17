@@ -9,9 +9,7 @@ from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Rati
 
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
 _AMOUNT = re.compile(r"[+-]?(?:[0-9][0-9,.]*|\.[0-9]+)")
-_VERSION = re.compile(
-	r"(?:版本|(?<![A-Za-z0-9_])(?:version|build|release|python|ubuntu|v))[ :：]*$", re.IGNORECASE
-)
+_VERSION = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?:version|build|release|v))[ :：]*$", re.IGNORECASE)
 _DURATION = re.compile(
 	r"(?:时长|時長|用时|用時|耗时|耗時|剩余|剩餘|已播放|(?<![A-Za-z0-9_])(?:duration|elapsed|remaining))[ :：]*$",
 	re.IGNORECASE,

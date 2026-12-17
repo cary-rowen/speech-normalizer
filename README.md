@@ -60,6 +60,16 @@ Unsupported locale tags and invalid explicit values raise `ValueError`. Recogniz
 
 English years use cardinal readings, such as "two thousand twenty six". Chinese clocks include "整" at exact hours; amounts retain a zero major unit, as in "零元五分". The [language corpus](tests/cases) contains further examples and unsupported formats.
 
+## Conservative recognition boundaries
+
+Bare Chinese hour labels (`3时`, `2点`, including `半`/`整`) do not establish a clock. Their digits use the ordinary number policy and the original unit text stays intact; `补0时间` therefore becomes `补零时间`, not a midnight reading. Complete hour/minute notation (`3时15分`), colon clocks, AM/PM and explicit `Time` values remain supported.
+
+Standalone `圆`/`圓` are not inferred as currencies. A currency suffix immediately followed by another Han character is also ambiguous (`222元件`, `0.6元数据`): preserve the word and apply the ordinary number policy. This deliberately forgoes minor-unit expansion in text such as `3.4美元购买`; use a separated amount or an explicit `Money` value when the currency boundary is known.
+
+Attached ASCII identifiers, including clock-shaped fragments (`id12:30`, `08:05Zoom`), retain their original text. Recognized data units (`222kb/s`, `222MiB`) keep the caller's ordinary-number threshold, with path, filename and identifier exclusions. Product names such as Python or Ubuntu do not establish version semantics; explicit version labels still do.
+
+These are conservative recognition policies, not a guarantee that arbitrary prose is unambiguous. Host dictionaries and explicit semantic values remain authoritative.
+
 ## Standards and reading policy
 
 - **Language data:** numeric and currency wording is based on Unicode CLDR. The pinned [Mandarin cardinal rules](https://github.com/unicode-org/cldr/blob/dcd3a6bf709b98824148aac44e2417e3fc12ce94/common/rbnf/zh.xml) specify `x.x: <<点>>>;`, separating the integer reading from fractional digits. `0.12` is a decimal; `0.1.12` is not. The plain-integer spelling threshold does not turn decimal fractional digits into a cardinal number.

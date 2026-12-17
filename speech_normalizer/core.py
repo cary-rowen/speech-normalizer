@@ -10,6 +10,10 @@ from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Rati
 from .verbalize import language_for, read_value
 
 _DIGIT = re.compile(r"\d")
+_DATA_UNIT = re.compile(
+	r"(?:[kmgtpezy]i?)?(?:bits?|bytes?|b)(?:/s|ps)?(?![a-z0-9_/\\]|\.[a-z0-9_])",
+	re.IGNORECASE | re.ASCII,
+)
 
 Rule = Literal[
 	"number",
@@ -72,9 +76,9 @@ def scan(
 			if kind == "integer"
 			else parse(kind, match[0], text[max(0, start - 24) : start], currencies)
 		)
+		left = text[start - 1] if start else ""
+		right = text[end : end + 1]
 		if isinstance(value, (Number, Version)):
-			left = text[start - 1] if start else ""
-			right = text[end : end + 1]
 			version_prefix = (
 				isinstance(value, Version)
 				and left in ("v", "V")
@@ -86,11 +90,24 @@ def scan(
 				)
 			)
 			if (left and (left.isascii() and left.isalpha() or left == "_") and not version_prefix) or (
-				right and (right.isascii() and right.isalpha() or right == "_")
+				right
+				and (right.isascii() and right.isalpha() or right == "_")
+				# Data-unit suffixes do not turn their preceding number into an identifier.
+				and not (
+					isinstance(value, Number) and left not in ("/", "\\") and _DATA_UNIT.match(text, end)
+				)
 			):
 				value = None
 			elif left == "." and start > 1 and text[start - 2].isascii() and text[start - 2].isalpha():
 				value = None
+			elif left in (":", "：") and start > 1 and text[start - 2].isdecimal():
+				value = None
+		elif (
+			value is not None
+			and not isinstance(value, Money)
+			and any(char and (char.isascii() and char.isalpha() or char == "_") for char in (left, right))
+		):
+			value = None
 		if enabled_rules is not None and value is not None:
 			rule = (
 				("time_range" if value.relation == "to" else "progress")
