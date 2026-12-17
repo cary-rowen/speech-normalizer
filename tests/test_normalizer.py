@@ -19,6 +19,15 @@ from speech_normalizer import (
 
 
 class NormalizerTests(unittest.TestCase):
+	def test_shared_decimal_thresholds(self):
+		rows = (Path(__file__).parent / "shared/decimals.tsv").read_text(encoding="utf-8").splitlines()
+		for row in rows:
+			source, threshold, chinese, english = row.split("\t")
+			for locale, expected in (("zh-CN", chinese), ("en-US", english)):
+				with self.subTest(source=source, locale=locale, threshold=threshold):
+					self.assertEqual(normalize(source, locale, spell_from=int(threshold)), expected)
+		self.assertEqual(read(Number("164.50"), "yue-Hant-HK", spell_from=2), "一 六 四 點 五 零")
+
 	def test_shared_versions(self):
 		rows = (Path(__file__).parent / "shared/versions.tsv").read_text(encoding="utf-8").splitlines()
 		for row in rows:
@@ -99,7 +108,7 @@ class NormalizerTests(unittest.TestCase):
 			with self.subTest(locale=locale):
 				self.assertEqual(read(Version(("0", "1", "12")), locale), expected)
 				self.assertEqual(normalize("0.1.12", locale), expected)
-		self.assertEqual(normalize("v1.2.3.4", "en-US"), "vone dot two dot three dot four")
+		self.assertEqual(normalize("v1.2.3.4", "en-US"), "v one dot two dot three dot four")
 		self.assertEqual(normalize("version 3.10", "en-US"), "version three dot one zero")
 		self.assertEqual(normalize("0.01.012", "en-US"), "zero dot zero one dot zero one two")
 		self.assertEqual(read(Version(("1", "1234")), "en-US", spell_from=4), "one dot one two three four")
@@ -138,11 +147,11 @@ class NormalizerTests(unittest.TestCase):
 		large = "1." + "2" * 10000 + ".3"
 		self.assertEqual(normalize(large, "en-US").count("two"), 10000)
 
-	def test_number_threshold_does_not_change_decimals_or_versions(self):
+	def test_number_threshold_does_not_change_fractions_or_versions(self):
 		for threshold in (2, 4, 9, 16):
 			for source, expected in (
 				("0.12", "零 点 一 二"),
-				("12.34", "十二 点 三 四"),
+				("12.34", "一 二 点 三 四" if threshold == 2 else "十二 点 三 四"),
 				("0.1.12", "零 点 一 点 一 二"),
 				("2026.12.16", "二 零 二 六 点 一 二 点 一 六"),
 				("03.04.2026", "零 三 点 零 四 点 二 零 二 六"),
@@ -171,13 +180,11 @@ class NormalizerTests(unittest.TestCase):
 			("version", "NewAISound-0.1.12.nvda-addon"),
 			("money", "USD 12.05"),
 			("date", "2024-02-29"),
-			("time", "08:05"),
+			("time", "08:05 AM"),
 			("duration", "elapsed 01:02"),
 			("datetime", "2024-02-29T08:05"),
 			("percent", "12.5% 0.5‰"),
 			("ratio", "ratio 12:30"),
-			("time_range", "08:00–09:30"),
-			("progress", "1:02 / 3:45"),
 		):
 			with self.subTest(rule=rule):
 				expected = normalize(source, "en-US")
@@ -185,6 +192,9 @@ class NormalizerTests(unittest.TestCase):
 				self.assertEqual(normalize(source, "en-US", enabled_rules=ALL_RULES), expected)
 				self.assertEqual(normalize(source, "en-US", enabled_rules={rule}), expected)
 				self.assertEqual(normalize(source, "en-US", enabled_rules=ALL_RULES - {rule}), source)
+		for source in ("08:00–09:30", "1:02 / 3:45"):
+			self.assertEqual(normalize(source, "en-US"), source)
+			self.assertEqual(normalize(source, "en-US", enabled_rules={"time_range", "progress"}), source)
 		self.assertEqual(
 			normalize("💬USD １２.０５\t2024-02-29  42\n", "en-US", enabled_rules={"number"}),
 			"💬USD １２.０５\t2024-02-29  forty two\n",

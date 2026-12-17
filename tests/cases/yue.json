@@ -1,21 +1,85 @@
 [
-  {"input": "08:05", "output": "八點零五分"},
-  {"input": "02:00", "output": "兩點整"},
-  {"input": "10000", "output": "一萬"},
-  {"input": "100000000", "output": "一億"},
-  {"input": "-12.5%", "output": "負百分之十二 點 五"},
-  {"input": "2024-02-29", "output": "二 零 二 四年二月二十九日"},
-  {"input": "03/04/2026", "output": "03/04/2026"},
-  {"input": "EUR 12", "output": "十二歐元"},
-  {"input": "GBP 12", "output": "十二英鎊"},
-  {"input": "$12", "output": "$12"},
-  {"input": "$12", "currencies": {"$": "HKD"}, "output": "十二港幣"},
-  {"input": "8時5分0.5秒", "output": "八點零五分零 點 五秒"},
-  {"input": "人民幣12.05元", "output": "十二元零五分"},
-  {"input": "$12.05港幣", "output": "十二港幣五仙"},
-  {"input": "耗時1時30分", "output": "耗時一小時三十分零秒"},
-  {"input": "2PM", "output": "下午兩點整"},
-  {"input": "5AM 8AM 12PM 1PM 7PM 12AM", "output": "清晨五點整 朝早八點整 中午十二點整 下午一點整 夜晚七點整 凌晨零點整"},
-  {"input": "2.30pm", "output": "下午兩點三十分"},
-  {"input": "HKD\u00a012.05", "output": "十二港幣五仙"}
+	{
+		"input": "08:05",
+		"output": "08:05"
+	},
+	{
+		"input": "02:00",
+		"output": "02:00"
+	},
+	{
+		"input": "10000",
+		"output": "一萬"
+	},
+	{
+		"input": "100000000",
+		"output": "一億"
+	},
+	{
+		"input": "-12.5%",
+		"output": "負百分之十二 點 五"
+	},
+	{
+		"input": "2024-02-29",
+		"output": "二 零 二 四年二月二十九日"
+	},
+	{
+		"input": "03/04/2026",
+		"output": "03/04/2026"
+	},
+	{
+		"input": "EUR 12",
+		"output": "十二歐元"
+	},
+	{
+		"input": "GBP 12",
+		"output": "十二英鎊"
+	},
+	{
+		"input": "$12",
+		"output": "$12"
+	},
+	{
+		"input": "$12",
+		"currencies": {
+			"$": "HKD"
+		},
+		"output": "十二港幣"
+	},
+	{
+		"input": "8時5分0.5秒",
+		"output": "八點零五分零 點 五秒"
+	},
+	{
+		"input": "人民幣12.05元",
+		"output": "十二元零五分"
+	},
+	{
+		"input": "$12.05港幣",
+		"output": "十二港幣五仙"
+	},
+	{
+		"input": "耗時1時30分",
+		"output": "耗時一小時三十分零秒"
+	},
+	{
+		"input": "2PM",
+		"output": "下午兩點整"
+	},
+	{
+		"input": "5AM 8AM 12PM 1PM 7PM 12AM",
+		"output": "清晨五點整 朝早八點整 中午十二點整 下午一點整 夜晚七點整 凌晨零點整"
+	},
+	{
+		"input": "2.30pm",
+		"output": "下午兩點三十分"
+	},
+	{
+		"input": "HKD 12.05",
+		"output": "十二港幣五仙"
+	},
+	{
+		"input": "NewAISound-0.1.12.nvda-addon",
+		"output": "NewAISound-零 點 一 點 一 二.nvda-addon"
+	}
 ]

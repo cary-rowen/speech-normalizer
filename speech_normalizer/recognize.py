@@ -4,70 +4,61 @@ import re
 import unicodedata
 
 from .currencies import CURRENCY_ALIASES
+from .money import TOKEN as MONEY_TOKEN, CURRENCY as _CURRENCY, SCALE as _SCALE, SPACE_POSSESSIVE as _HS
 
 
 _WIDTH = str.maketrans("０１２３４５６７８９．，：／－＋％−–", "0123456789.,:/-+%--")
-_SPACE = r"[ \t\u00a0\u202f]"
-# Keep comma decimals with dot grouping whole; parsing rejects this unsupported format.
-_DECIMAL = r"\d+(?:[.．]\d{3})+[,，]\d+|\d+(?:[,，]\d+)*(?:[.．]\d+)*|(?<![\dA-Za-z_.．])[.．]\d+"
+# Consume malformed separator chains whole; validation decides which formats are supported.
+_DECIMAL = r"\d++(?:[,.．]\d++)*+|(?<![\w./\\．])[.．]\d++(?:[.．]\d++)*+(?:[:：]\d++)*+"
 _AMOUNT = rf"[+＋\-－−]?(?:{_DECIMAL})"
-_CURRENCY = (
-	"(?:"
-	+ "|".join(
-		re.escape(name)
-		for name in sorted(CURRENCY_ALIASES, key=len, reverse=True)
-		if name not in ("dollar", "pound")
-	)
-	+ ")"
-)
 _PREFIX_CURRENCIES = tuple(
-	name for name in CURRENCY_ALIASES if name not in ("元", "圆", "圓", "yuan", "yen", "Yen", "euros")
+	name for name in CURRENCY_ALIASES if name not in ("元", "圆", "圓", "yuan", "yen", "Yen", "euro", "euros")
 )
 _CURRENCY_INITIALS = re.escape("".join(dict.fromkeys(name[0] for name in _PREFIX_CURRENCIES)))
 _PREFIX = (
 	"(?:" + "|".join(re.escape(name) for name in sorted(_PREFIX_CURRENCIES, key=len, reverse=True)) + ")"
 )
-_MONEY_PREFIX = rf"(?=[{_CURRENCY_INITIALS}]){_PREFIX}{_SPACE}*(?:[$¥￥€£]{_SPACE}*)?"
-_MONEY_SUFFIX = rf"{_SPACE}*{_CURRENCY}(?![\dA-Za-z_\u3400-\u9fff\uf900-\ufaff])"
-_MONEY_SCALE = rf"(?:{_SPACE}*[百千万萬亿億兆元]+|[A-Za-z]+|{_SPACE}+(?i:k|m|b|t|mn|bn|thousand|million|billion|trillion)(?![A-Za-z]))?"
-_CLOCK = r"\d{1,3}[ \t]*[:：][ \t]*\d{2}(?:[ \t]*[:：][ \t]*\d{2}(?:[.．]\d+)?)?"
-_DATE = r"\d{4}[-－–/／.．]\d{1,2}[-－–/／.．]\d{1,2}"
-_NUMERIC_DATE = (
-	rf"(?<![\dA-Za-z_./／．－–-])(?:{_DATE}|\d{{1,2}}[-－–/／.．]\d{{1,2}}[-－–/／.．]\d{{4}})"
-	+ r"(?![\d./／．－–-])"
-)
+_MONEY_PREFIX = rf"(?=[{_CURRENCY_INITIALS}]){_PREFIX}{_HS}(?:[$¥￥€£]{_HS})?"
+# Consume the whole candidate before validation, so malformed tails cannot expose a valid prefix.
+_CLOCK = r"\d++(?:[ \t]*+[:：][ \t]*+\d++(?:[.,．/／+＋\-－−–—][.．]?\d++)*+)++(?:[点點时時]\d++分(?:\d++(?:[.．]\d++)?秒)?|[:：]*+)"
+_DATE = r"\d{4}[-－−–—/／.．]\d++[-－−–—/／.．]\d++(?:[-－−–—/／.．+＋]\d++)*+"
+_CALENDAR = rf"(?:{_DATE}(?:[-－−–—/／]{_DATE})*|\d{{1,2}}[-－−–—/／.．]\d{{1,2}}[-－−–—/／.．]\d{{4}}(?:[-－−–—/／.．+＋]\d++)*+|(?<!\d)(?:\d{{4}}年\d+月\d+|\d+月\d+)(?:日|[号號](?![\u3400-\u9fff\uf900-\ufaff]))(?!\d))"
 _PERCENT = r"[%％‰]"
-_LABELED_CLOCK = r"\d{1,2}[点點时時]\d{1,2}分(?:\d{1,2}(?:[.．]\d+)?秒)?(?!\d)"
-_MERIDIEM = r"[aApP]\.?[mM]\.?(?![A-Za-z])"
-_MERIDIEM_CLOCK = rf"\d{{1,2}}(?:[.．]\d{{2}})?{_SPACE}*{_MERIDIEM}"
-_ZONE_SIGN = r"[+＋\-－−–]"
-_ZONE = rf"(?:[Zz](?![A-Za-z])|{_ZONE_SIGN}[ \t]*\d{{2}}[:：]\d{{2}})(?![\d:：])"
-_NUMBER = rf"(?:(?<![\dA-Za-z_%％‰])[+＋\-－−])?(?:{_DECIMAL})"
+_LABELED_CLOCK = r"\d++[点點时時]\d++分(?:\d++(?:[.．]\d++)?秒)?(?![\d\u3400-\u9fff\uf900-\ufaff])(?:[:：]\d++(?:[.．]\d++)*+)*+"
+_MERIDIEM = r"[aApP]\.?[mM](?![A-Za-z0-9_]|[.．][A-Za-z0-9_])"
+_MERIDIEM_CLOCK = rf"\d{{1,2}}(?:[.．]\d{{2}})?{_HS}{_MERIDIEM}"
+_ZONE_SIGN = r"[+＋\-－−–—]"
+_ZONE = rf"(?:[Zz](?![A-Za-z])|(?:{_ZONE_SIGN}{_HS})++[.．]?\d++(?:[:：.．]\d++)*+)++"
+_NUMBER = rf"(?:(?<![\dA-Za-z_%％‰])[+＋\-－−](?!{_DATE}[Tt]|(?=\d++(?:年|月|[-－−–—/／])){_CALENDAR}|{_CLOCK}|{_LABELED_CLOCK}|{_MERIDIEM_CLOCK}))?(?:{_DECIMAL})(?:(?:[:：]\d++)++(?:[点點时時]\d++分(?:\d++(?:[.．]\d++)?秒)?)?)?"
 _NEWLINE = r"[\n-\r\x1c-\x1e\x85\u2028\u2029]"
 _PLAIN_CHAR = r"[^\d\n-\r\x1c-\x1e\x85\u2028\u2029$¥￥€£+＋\-－−.．]"
-_MAC = r"(?<![A-Za-z0-9_])(?:[A-Fa-f0-9]{2}:){5}[A-Fa-f0-9]{2}(?![A-Fa-f0-9])"
-_PLAIN = (
-	rf"(?:(?!(?i:https?://|www\.)|{_MAC}|{_MONEY_PREFIX}(?:{_AMOUNT})){_PLAIN_CHAR}|[.．](?!\d)){{1,256}}"
-)
+_ADDRESS_LABEL = r"(?<![\w:.-])(?![A-Fa-f0-9]+:)[\w.-]++:"
+_MAC = rf"(?:{_ADDRESS_LABEL}|(?<![A-Za-z0-9_:]))(?:[A-Fa-f0-9]{{2}}:){{5}}[A-Fa-f0-9]{{2}}(?![A-Fa-f0-9:])"
+_URI = r"(?<![A-Za-z0-9+.-])(?:[A-Za-z][A-Za-z0-9+.-]*://|(?ai:www\.))"
+_PATH = r'(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\|/(?![/\s])|\.\.?[\\/]|(?<![.-])[.-]*+[A-Za-z_][A-Za-z0-9_.-]*[/\\])[^\s<>"，。；！？（）();]+'
+_EMAIL = r"(?<![A-Za-z0-9_.+-])[A-Za-z0-9_.+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]+"
+_IPV6 = rf"(?:{_ADDRESS_LABEL}|(?<![A-Fa-f0-9:]))(?:(?:[A-Fa-f0-9]{{1,4}}:){{7}}[A-Fa-f0-9]{{1,4}}(?![A-Fa-f0-9:])|(?:[A-Fa-f0-9]{{0,4}}:){{1,7}}:[A-Fa-f0-9:.]*)"
+_PLAIN = rf"(?:(?!{_URI}|{_PATH}|{_EMAIL}|{_IPV6}|{_MAC}|{_MONEY_PREFIX}(?:{_AMOUNT}))(?:{_PLAIN_CHAR}|[.．](?!\d))){{1,256}}"
 _BOUNDARY = r"(?<![\dA-Za-z_.:：/／+＋\-－−])"
-TIME_RANGE = rf"{_BOUNDARY}{_CLOCK}(?:[ \t]*[–~～至到][ \t]*|[ \t]+[-－][ \t]+|-(?=\d:)){_CLOCK}(?![\d:：])"
+TIME_RANGE = (
+	rf"{_BOUNDARY}{_CLOCK}(?:[ \t]*+[–~～至到][ \t]*+|[ \t]++[-－][ \t]++|-(?=\d:)){_CLOCK}(?![\d:：])"
+)
 TOKENS = re.compile(
 	# Common integers bypass the contextual patterns; plain text is yielded in bounded chunks.
 	r"(?P<space>[ \t]+)"
-	+ rf"|(?P<integer>\d+(?![\dA-Za-z_@+.,，．:：/／年月点點时時\-－–]|{_SPACE}*(?:{_CURRENCY}|{_PERCENT}|{_MERIDIEM}|[:：])))"
-	+ r"|(?P<protected>(?i:https?://|www\.)[^\s]+|[A-Za-z0-9_.+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]+"
+	+ rf"|(?P<integer>\d++(?![\dA-Za-z_@+.,．:：/／年月点點时時十百千万亿兆萬億~～至到\-－−–—]|{_HS}(?:{_CURRENCY}|(?ai:{_SCALE})(?![A-Za-z])|{_PERCENT}|{_MERIDIEM}|[十百千万亿兆萬億:：]|[-–—~～至到]{_HS}(?:[$¥￥€£]|\d))))"
+	+ rf"|(?P<protected>{_URI}[^\s<>\"，。；！？]+|{_PATH}|{_EMAIL}"
 	+ r"|(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?[eE][+-]?\d+"
 	+ rf"|{_MAC}"
-	+ r"|(?:[A-Fa-f0-9]{0,4}:){1,7}:[A-Fa-f0-9:]*)"
-	+ rf"|(?P<money>(?<![A-Za-z0-9_])[+＋\-－−]?{_MONEY_PREFIX}(?:{_AMOUNT})(?:{_MONEY_SUFFIX})?{_MONEY_SCALE}"
-	+ rf"|(?<![\d.,，．])(?:{_AMOUNT}){_MONEY_SUFFIX})"
-	+ rf"|(?P<datetime>(?<![\dA-Za-z_./-]){_DATE}[Tt]{_CLOCK}(?:[ \t]*{_ZONE})?)(?![\d:：])"
-	+ rf"|(?P<date>{_NUMERIC_DATE}|(?<!\d)(?:\d{{4}}年(?:\d+月(?:\d+[日号號])?)?|\d+月\d+[日号號])(?!\d))"
-	+ rf"|(?P<duration>{_BOUNDARY}{_CLOCK}[ \t]*[/／][ \t]*{_CLOCK})(?![\d:：])"
+	+ rf"|{_IPV6})"
+	+ rf"|(?P<money>{MONEY_TOKEN})"
+	+ rf"|(?P<datetime>{_DATE}[Tt]{_CLOCK}(?:{_HS}{_MERIDIEM})?(?:{_HS}{_ZONE})*+)(?![\d:：])"
+	+ rf"|(?P<date>{_CALENDAR})"
+	+ rf"|(?P<duration>{_BOUNDARY}{_CLOCK}[ \t]*+[/／][ \t]*+{_CLOCK})(?![\d:：])"
 	+ rf"|(?P<time_range>{TIME_RANGE})"
-	+ rf"|(?P<time>(?<![\dA-Za-z_:：])(?:{_CLOCK}(?:{_SPACE}*{_MERIDIEM})?(?:[ \t]*{_ZONE})?|{_MERIDIEM_CLOCK}|{_LABELED_CLOCK}))(?![\d:：])"
-	+ rf"|(?P<ratio>{_BOUNDARY}\d+[ \t]*[:：][ \t]*\d+)(?![\d:：])"
-	+ rf"|(?P<percent>(?<![\d.．%％‰])(?:{_AMOUNT})[ \t]*{_PERCENT})"
+	+ rf"|(?P<time>(?<![\dA-Za-z_])(?<![\d:：][:：])(?:{_CLOCK}(?:{_HS}{_MERIDIEM})?(?:{_HS}{_ZONE})*+|{_MERIDIEM_CLOCK}|{_LABELED_CLOCK}))(?![\d:：])"
+	+ rf"|(?P<ratio>{_BOUNDARY}\d++(?:[ \t]*+[:：][ \t]*+\d++(?:[.,/]\d++)*+)++)(?![\d:：])"
+	+ rf"|(?P<percent>(?<![\d.．%％‰])(?:{_AMOUNT}){_HS}{_PERCENT}[\dA-Za-z_%％‰]*)"
 	+ rf"|(?P<number>{_NUMBER})"
 	+ rf"|(?P<newline>{_NEWLINE}(?:[ \t]*{_NEWLINE})*)"
 	+ rf"|(?P<plain>{_PLAIN}(?=\b|\s|$)|{_PLAIN}|.)",

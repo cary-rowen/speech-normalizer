@@ -102,8 +102,8 @@ class Ratio:
 
 @dataclass(frozen=True, slots=True)
 class Pair:
-	first: Time | Duration
-	second: Time | Duration
+	first: Time | Duration | Money
+	second: Time | Duration | Money
 	relation: Literal["to", "of"]
 
 

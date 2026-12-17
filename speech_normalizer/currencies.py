@@ -36,8 +36,6 @@ CURRENCY_ALIASES: dict[str, str | None] = {
 	"日圓": "JPY",
 	"yen": "JPY",
 	"Yen": "JPY",
-	"dollar": None,
-	"pound": None,
 }
 
 FRACTION_DIGITS = {"USD": 2, "CNY": 2, "HKD": 2, "EUR": 2, "GBP": 2, "JPY": 0}

@@ -30,7 +30,13 @@ class BoundaryTests(unittest.TestCase):
 						with self.subTest(text=text, locale=locale, threshold=threshold):
 							self.assertEqual(
 								normalize(text, locale, spell_from=threshold),
-								"补" + read(Number(digits), locale, spell_from=threshold) + suffix,
+								"补"
+								+ (
+									digits
+									if suffix[0] in "十百千万亿兆萬億"
+									else read(Number(digits), locale, spell_from=threshold)
+								)
+								+ suffix,
 							)
 		self.assertEqual(normalize("补0时间", "zh-CN"), "补零时间")
 		self.assertEqual(normalize("2点心", "zh-CN"), "二点心")
@@ -39,6 +45,12 @@ class BoundaryTests(unittest.TestCase):
 			self.assertEqual(normalize(text, "zh-CN"), "补零" + space + "时间啊")
 		for text in ("3时", "2点", "3时半", "2点整"):
 			self.assertEqual(normalize(text, "zh-CN", enabled_rules=ALL_RULES - {"number"}), text)
+
+	def test_labeled_clocks_do_not_consume_a_word_prefix(self):
+		for text in ("12时30分配", "12点30分外", "12点30分开始", "12时30分20秒杀"):
+			for locale in ("zh-CN", "yue-Hant-HK", "en-US"):
+				self.assertEqual(normalize(text, locale, spell_from=9, preserve_integers=True), text)
+			self.assertTrue(all(span.value is None or isinstance(span.value, Number) for span in scan(text)))
 
 	def test_attached_identifiers_do_not_normalize_fragments(self):
 		for text in (
@@ -62,11 +74,21 @@ class BoundaryTests(unittest.TestCase):
 				with self.subTest(text=text, locale=locale):
 					self.assertEqual(normalize(text, locale), text)
 
+	def test_uri_schemes_protect_the_whole_address(self):
+		for scheme in ("http", "https", "ftp", "file", "ssh", "custom+v2", "CUSTOM"):
+			for path in ("host/file-12.5", "host/2026/12/17", "host/12345?rate=164.50", "host/12:30"):
+				for prefix in ("", "地址 ", "URL: "):
+					text = prefix + scheme + "://" + path
+					for threshold in (2, 9):
+						self.assertEqual(
+							normalize(text, "zh-CN", spell_from=threshold, preserve_integers=True), text
+						)
+
 	def test_explicit_formats_and_offsets_remain_supported(self):
 		for source, expected in (
 			("3时15分", "三点十五分"),
 			("2点30分", "两点三十分"),
-			("03:15", "三点十五分"),
+			("03:15", "03:15"),
 			("1 PM", "下午一点整"),
 			("2026/12/16", "二 零 二 六年十二月十六日"),
 			("CNY3.4", "三元四角"),
@@ -86,6 +108,26 @@ class BoundaryTests(unittest.TestCase):
 		self.assertTrue(all(0 <= s.start < s.end <= len(text) for s in spans))
 		self.assertTrue(all(a.end <= b.start for a, b in zip(spans, spans[1:])))
 		self.assertEqual(normalize(text, "zh-CN", enabled_rules=()), text)
+
+	def test_invalid_clock_candidates_are_preserved_whole(self):
+		from pathlib import Path
+
+		cases = (
+			Path(__file__)
+			.with_name("shared")
+			.joinpath("invalid-clocks.txt")
+			.read_text(encoding="utf-8")
+			.splitlines()
+		)
+		for case in cases:
+			for prefix, suffix in (("", ""), ("（", "）"), ("时间 ", "。"), ("clock ", ";")):
+				text = prefix + case + suffix
+				for locale in ("zh-CN", "yue-Hant-HK", "en-US"):
+					for threshold in (2, 9):
+						with self.subTest(text=text, locale=locale, threshold=threshold):
+							self.assertEqual(
+								normalize(text, locale, spell_from=threshold, preserve_integers=True), text
+							)
 
 
 if __name__ == "__main__":
