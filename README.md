@@ -64,7 +64,7 @@ English years use cardinal readings, such as "two thousand twenty six". Chinese 
 
 Bare Chinese hour labels (`3时`, `2点`, including `半`/`整`) do not establish a clock. Their digits use the ordinary number policy and the original unit text stays intact; `补0时间` therefore becomes `补零时间`, not a midnight reading. Complete hour/minute notation (`3时15分`), colon clocks, AM/PM and explicit `Time` values remain supported.
 
-Standalone `圆`/`圓` are not inferred as currencies. A currency suffix immediately followed by another Han character is also ambiguous (`222元件`, `0.6元数据`): preserve the word and apply the ordinary number policy. This deliberately forgoes minor-unit expansion in text such as `3.4美元购买`; use a separated amount or an explicit `Money` value when the currency boundary is known.
+Currency suffixes, including `圆`/`圓`, need a word boundary. A suffix immediately followed by another Han character is ambiguous (`3圆形`, `222元件`, `0.6元数据`): preserve the word and apply the ordinary number policy. Explicit amounts such as `￥3圆` retain one currency reading. This deliberately forgoes minor-unit expansion in text such as `3.4美元购买`; use a separated amount or an explicit `Money` value when the currency boundary is known.
 
 Attached ASCII identifiers, including clock-shaped fragments (`id12:30`, `08:05Zoom`), retain their original text. Recognized data units (`222kb/s`, `222MiB`) keep the caller's ordinary-number threshold, with path, filename and identifier exclusions. Product names such as Python or Ubuntu do not establish version semantics; explicit version labels still do.
 

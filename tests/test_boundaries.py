@@ -37,7 +37,7 @@ class BoundaryTests(unittest.TestCase):
 		for space in (" ", "     ", "\t", "\n", "\u00a0", "\u3000"):
 			text = "补0" + space + "时间啊"
 			self.assertEqual(normalize(text, "zh-CN"), "补零" + space + "时间啊")
-		for text in ("3时", "2点", "3时半", "2点整", "3圆", "3圓"):
+		for text in ("3时", "2点", "3时半", "2点整"):
 			self.assertEqual(normalize(text, "zh-CN", enabled_rules=ALL_RULES - {"number"}), text)
 
 	def test_attached_identifiers_do_not_normalize_fragments(self):
@@ -72,9 +72,15 @@ class BoundaryTests(unittest.TestCase):
 			("CNY3.4", "三元四角"),
 			("USD3.4", "三美元四十美分"),
 			("3.4元", "三元四角"),
+			("3圆", "三元"),
+			("3圓", "三元"),
+			("CNY3圆", "三元"),
+			("人民币3圓", "三元"),
 		):
 			with self.subTest(source=source):
 				self.assertEqual(normalize(source, "zh-CN"), expected)
+		for label in ("圆", "圓"):
+			self.assertEqual(normalize("￥3" + label, "zh-CN", currencies={"￥": "CNY"}), "三元")
 		text = "😀补0时间 2点心 222元件 03:15 0.1.12"
 		spans = list(scan(text))
 		self.assertTrue(all(0 <= s.start < s.end <= len(text) for s in spans))

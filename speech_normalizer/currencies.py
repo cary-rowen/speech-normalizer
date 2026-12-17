@@ -14,6 +14,8 @@ CURRENCY_ALIASES: dict[str, str | None] = {
 	"人民币": "CNY",
 	"人民幣": "CNY",
 	"元": "CNY",
+	"圆": "CNY",
+	"圓": "CNY",
 	"yuan": "CNY",
 	"HKD": "HKD",
 	"HK$": "HKD",
