@@ -5,13 +5,11 @@ import re
 
 from .currencies import CURRENCY_ALIASES, FRACTION_DIGITS, SYMBOL_CURRENCIES
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Time, Value
+from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Time, Value, Version
 
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
 _AMOUNT = re.compile(r"[+-]?(?:[0-9][0-9,.]*|\.[0-9]+)")
-_VERSION = re.compile(
-	r"(?:版本|(?<![A-Za-z0-9_])(?:version|build|release|python|ubuntu|v))[ :：]*$", re.IGNORECASE
-)
+_VERSION = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?:version|build|release|v))[ :：]*$", re.IGNORECASE)
 _DURATION = re.compile(
 	r"(?:时长|時長|用时|用時|耗时|耗時|剩余|剩餘|已播放|(?<![A-Za-z0-9_])(?:duration|elapsed|remaining))[ :：]*$",
 	re.IGNORECASE,
@@ -23,14 +21,25 @@ _TIME = re.compile(
 )
 
 
+def parse_version(raw: str, *, explicit: bool = False) -> Version | None:
+	parts = tuple(raw.split("."))
+	if len(parts) < (2 if explicit else 3) or not all(part.isascii() and part.isdecimal() for part in parts):
+		return None
+	# Bare IPv4-shaped text is ambiguous; a version label makes its meaning explicit.
+	if not explicit and len(parts) == 4 and all(len(part) <= 3 and int(part) <= 255 for part in parts):
+		return None
+	return Version(parts)
+
+
 def parse_date(raw: str, *, before: str = "") -> Date | None:
 	if before and _VERSION.search(before):
 		return None
 	raw = ascii_digits(raw)
 	labeled = "年" in raw or "月" in raw
-	if not labeled and len(set(re.findall(r"[-/.]", raw))) != 1:
+	# A dotted sequence does not establish a calendar date without input-format context.
+	if not labeled and len(set(re.findall(r"[-/]", raw))) != 1:
 		return None
-	parts = re.split(r"[-/.年月日号號]", raw.rstrip("年月日号號"))
+	parts = re.split(r"[-/年月日号號]", raw.rstrip("年月日号號"))
 	if not all(part.isdecimal() for part in parts):
 		return None
 	try:
@@ -132,13 +141,15 @@ def parse_money(raw: str, currencies: Mapping[str, str]) -> Money | None:
 
 def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Value | None:
 	raw = ascii_digits(raw)
+	if kind in ("number", "date") and "." in raw and _VERSION.search(before):
+		return parse_version(raw, explicit=True)
 	if kind == "number":
-		return Number(raw) if raw.isdecimal() or _NUMBER.fullmatch(raw) else None
+		return Number(raw) if raw.isdecimal() or _NUMBER.fullmatch(raw) else parse_version(raw)
 	if kind == "money":
 		return parse_money(raw, currencies)
 	if kind in ("date", "datetime"):
 		if kind == "date":
-			return parse_date(raw, before=before)
+			return parse_version(raw) if "." in raw else parse_date(raw, before=before)
 		calendar, clock = re.split("[Tt]", raw)
 		calendar_value, clock_value = parse_date(calendar, before=before), parse_time(clock)
 		return (

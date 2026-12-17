@@ -3,6 +3,7 @@
 from ..values import Date, Duration, Ratio, Time
 
 DIGITS = tuple("zero one two three four five six seven eight nine".split())
+VERSION_SEPARATOR = " dot "
 _SMALL = (*DIGITS, *"ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())
 _TENS = tuple("zero ten twenty thirty forty fifty sixty seventy eighty ninety".split())
 MONTHS = tuple(

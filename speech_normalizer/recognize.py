@@ -28,7 +28,7 @@ _PREFIX = (
 	"(?:" + "|".join(re.escape(name) for name in sorted(_PREFIX_CURRENCIES, key=len, reverse=True)) + ")"
 )
 _MONEY_PREFIX = rf"(?=[{_CURRENCY_INITIALS}]){_PREFIX}{_SPACE}*(?:[$¥￥€£]{_SPACE}*)?"
-_MONEY_SUFFIX = rf"{_SPACE}*{_CURRENCY}(?![\dA-Za-z_])"
+_MONEY_SUFFIX = rf"{_SPACE}*{_CURRENCY}(?![\dA-Za-z_\u3400-\u9fff\uf900-\ufaff])"
 _MONEY_SCALE = rf"(?:{_SPACE}*[百千万萬亿億兆元]+|[A-Za-z]+|{_SPACE}+(?i:k|m|b|t|mn|bn|thousand|million|billion|trillion)(?![A-Za-z]))?"
 _CLOCK = r"\d{1,3}[ \t]*[:：][ \t]*\d{2}(?:[ \t]*[:：][ \t]*\d{2}(?:[.．]\d+)?)?"
 _DATE = r"\d{4}[-－–/／.．]\d{1,2}[-－–/／.．]\d{1,2}"
@@ -37,7 +37,7 @@ _NUMERIC_DATE = (
 	+ r"(?![\d./／．－–-])"
 )
 _PERCENT = r"[%％‰]"
-_LABELED_CLOCK = r"\d{1,2}[点點时時](?:\d{1,2}分(?:\d{1,2}(?:[.．]\d+)?秒)?|半|整)?(?!\d)"
+_LABELED_CLOCK = r"\d{1,2}[点點时時]\d{1,2}分(?:\d{1,2}(?:[.．]\d+)?秒)?(?!\d)"
 _MERIDIEM = r"[aApP]\.?[mM]\.?(?![A-Za-z])"
 _MERIDIEM_CLOCK = rf"\d{{1,2}}(?:[.．]\d{{2}})?{_SPACE}*{_MERIDIEM}"
 _ZONE_SIGN = r"[+＋\-－−–]"

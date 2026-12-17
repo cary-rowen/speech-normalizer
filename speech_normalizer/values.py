@@ -12,6 +12,15 @@ class Number:
 
 
 @dataclass(frozen=True, slots=True)
+class Version:
+	parts: tuple[str, ...]
+
+	def __post_init__(self) -> None:
+		if len(self.parts) < 2 or not all(part.isascii() and part.isdecimal() for part in self.parts):
+			raise ValueError("A version needs at least two nonempty ASCII digit groups")
+
+
+@dataclass(frozen=True, slots=True)
 class Money:
 	amount: str
 	currency: str
@@ -98,7 +107,7 @@ class Pair:
 	relation: Literal["to", "of"]
 
 
-Value = Number | Money | Date | Time | DateTime | Duration | Percent | Ratio | Pair
+Value = Number | Version | Money | Date | Time | DateTime | Duration | Percent | Ratio | Pair
 
 
 class Span(NamedTuple):
