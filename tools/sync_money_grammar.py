@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import json
 import re
+from kotlin_regex import ascii_case_groups
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
@@ -22,7 +23,7 @@ HORIZONTAL_SPACE = r"[\t\u001f \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*"
 
 def pattern(value):
 	return literal(
-		value.replace("(?ai:", "(?i:")
+		ascii_case_groups(value)
 		.replace(SPACE, HORIZONTAL_SPACE)
 		.replace(r"[^\W\d_]", r"[\p{L}\p{Nl}\p{No}]")
 		.replace(r"\d", r"\p{Nd}")

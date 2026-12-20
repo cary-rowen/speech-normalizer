@@ -136,6 +136,15 @@ def date(value: Date, *, words: Words = MANDARIN) -> str:
 	return text
 
 
+def temperature(sign: str, whole: str, fraction: str | None, unit: str, *, words: Words = MANDARIN) -> str:
+	traditional = words is not MANDARIN
+	prefix = "零下" if sign == "-" else _sign(sign, words)
+	suffix = (
+		("攝氏度" if traditional else "摄氏度") if unit == "℃" else "华氏度" if not traditional else "華氏度"
+	)
+	return prefix + _decimal(whole, fraction, words) + suffix
+
+
 def time(value: Time, *, words: Words = MANDARIN) -> str:
 	hour = value.hour
 	text = ""

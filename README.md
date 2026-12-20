@@ -8,9 +8,9 @@ Recognition is conservative: invalid or ambiguous candidates stay intact instead
 
 ## Kotlin/JVM
 
-`kotlin/` provides an Android-independent implementation for Mandarin and English structured text. It is not a full port of the Python rule set or Cantonese renderer. `TextFormats.find(text, currencies)` returns ordered UTF-16 ranges; preserve gaps and replace a range only when `match.render(chinese, spellFrom)` returns a reading. A null reading preserves the entire original range. Hosts must give explicit semantic annotations precedence and must not reprocess protected ranges as plain numbers.
+`kotlin/` provides an Android-independent implementation for Mandarin and English structured text. Its automatic Mandarin/English rules use the same recognition grammar and reading contract as the Python host policy. It does not provide the Python Cantonese renderer or all explicit-value APIs. `TextFormats.find(text, currencies)` returns ordered UTF-16 ranges; preserve gaps and replace a range only when `match.render(chinese, spellFrom)` returns a reading. A null reading preserves the entire original range. Hosts must give explicit semantic annotations precedence and must not reprocess protected ranges as plain numbers.
 
-The spelling threshold defaults to 17. Decimal integer parts honor it, while fractional digits and dotted version components always spell their digits. Unsupported Unicode or mixed-width forms remain unchanged; explicitly supported Unicode monetary formats still normalize. Shared fixtures cover normal readings, invalid candidates, integer settings and sentence boundaries.
+The spelling threshold defaults to 17. Decimal integer parts honor it, while fractional digits and dotted version components always spell their digits. Use `normalize(..., preserve_integers=True, preserve_unicode_numbers=True)` in Python and `TextFormats.normalize(...)` in Kotlin for the same host policy. Unsupported Unicode or mixed-width forms remain unchanged; explicitly supported Unicode monetary formats still normalize. Shared fixtures cover normal readings, invalid candidates, integer settings and sentence boundaries.
 
 Build independently with JDK 17 or later and Gradle 9.1.0: `gradle -p kotlin test`. A host Gradle build can include `kotlin/` as a subproject and supply the Kotlin JVM plugin from its root build.
 
@@ -29,9 +29,9 @@ read(Time(1, 30), "zh-CN")  # 一点三十分
 read(Duration(minutes=1, seconds="30"), "zh-CN")  # 一分三十秒
 ```
 
-- `normalize(text, locale, *, currencies=None, spell_from=17, preserve_integers=False, enabled_rules=None)` returns spoken text in one language.
-- `scan(text, *, currencies=None, enabled_rules=None)` yields ordered, nonoverlapping `Span(start, end, value)` objects. Copy whitespace gaps and spans with `value=None` unchanged. Offsets count Python Unicode code points; Android callers must convert to UTF-16 offsets.
-- `read(value, locale, *, spell_from=17, preserve_integers=False)` reads a recognized or explicitly supplied value. The [value types](speech_normalizer/values.py) cover numbers, versions, money, dates, times, durations, percentages, ratios and pairs. The opt-in integer fallback leaves the generic API's default readings unchanged.
+- `normalize(text, locale, *, currencies=None, spell_from=17, preserve_integers=False, preserve_unicode_numbers=False, enabled_rules=None)` returns spoken text in one language.
+- `scan(text, *, currencies=None, enabled_rules=None, preserve_unicode_numbers=False)` yields ordered, nonoverlapping `Span(start, end, value)` objects. Copy whitespace gaps and spans with `value=None` unchanged. Offsets count Python Unicode code points; Android callers must convert to UTF-16 offsets.
+- `read(value, locale, *, spell_from=17, preserve_integers=False)` reads a recognized or explicitly supplied value. The [value types](speech_normalizer/values.py) cover numbers, versions, money, dates, times, durations, percentages, temperatures, ratios and pairs. The opt-in integer fallback leaves the generic API's default readings unchanged.
 
 ## Selecting rules
 
@@ -46,7 +46,7 @@ normalize("USD 12.05; 42", "en-US", enabled_rules=ALL_RULES - {"number"})
 # twelve US dollars five cents; 42
 ```
 
-Names: `number`, `version`, `money`, `date`, `time`, `duration`, `datetime`, `percent` (including per mille), `ratio`, `time_range` and `progress` (elapsed / total duration). Composite rules are independent: `datetime` controls the entire date-time, `time_range` the entire range, and `progress` the entire pair.
+Names: `number`, `version`, `money`, `date`, `time`, `duration`, `datetime`, `percent` (including per mille), `temperature`, `ratio`, `time_range` and `progress` (elapsed / total duration). Composite rules are independent: `datetime` controls the entire date-time, `time_range` the entire range, and `progress` the entire pair.
 
 Disabled expressions stay intact, including their digits and punctuation; `scan()` returns them with `value=None`. `read()` always reads the explicit value supplied by the caller. The exported `Rule` type lists the accepted names for type checking.
 
@@ -61,11 +61,12 @@ Disabled expressions stay intact, including their digits and punctuation; `scan(
 Unsupported locale tags and invalid explicit values raise `ValueError`. Recognized expressions that cannot be resolved, such as `03/04/2026` or an unmapped `$12`, retain their original text.
 
 - **Numbers:** decimal points and three-digit comma grouping, including Unicode decimal digits. `spell_from` applies to ordinary integer and decimal integer parts, including grouped numbers. At threshold 2, `164.50 KB/s` reads “一 六 四 点 五 零 KB/s”; at threshold 4, it reads “一百六十四 点 五 零 KB/s”. Fractional digits retain trailing zeros. Explicit money/date/time semantics remain independent of this threshold. Numbers followed by Chinese scale characters without a complete monetary unit stay unchanged (`1000万人`); the library does not split their magnitude into spelled digits. Bare `b`/`B` is ambiguous with identifiers, unlike `KB/s`, and stays unchanged.
-- **Versions:** `0.1.12` reads as “零 点 一 点 一 二” / “zero dot one dot one two”, including in `package-0.1.12.zip`. Three or more digit groups separated by dots are read as written; a version label such as `v`, `version` or `版本` also allows two groups. IPv4-shaped sequences stay unchanged without a version label; URL/email protection remains in effect. Components are always spelled digit by digit, preserving leading zeros independently of `spell_from`. `Version(("0", "1", "12"))` supplies explicit semantics. This is a reading of numeric version components, not a SemVer validator; it permits leading zeros and does not interpret prerelease/build suffixes. This rule is synchronized with Kotlin for ASCII decimal/version inputs.
+- **Versions:** `0.1.12` reads as “零 点 一 点 一 二” / “zero dot one dot one two”, including in `package-0.1.12.zip`. Three or more digit groups separated by dots are read as written; a version label such as `v`, `version` or `版本` also allows two groups. IPv4-shaped sequences stay unchanged without a version label; URL/email protection remains in effect. Components are always spelled digit by digit, preserving leading zeros independently of `spell_from`. `Version(("0", "1", "12"))` supplies explicit semantics. This is a reading of numeric version components, not a SemVer validator; it permits leading zeros and does not interpret prerelease/build suffixes. This rule is synchronized with Kotlin.
 - **Money:** CNY, USD, HKD, EUR, GBP and JPY, with regular or nonbreaking spaces. Map ambiguous symbols (`$`, `¥`, `￥`, `£`) through `currencies`. An explicit currency takes precedence: `$12 HKD` means Hong Kong dollars. Conflicting labels (`USD 12 EUR`), comma decimals (`1.234,56 EUR`) and scale suffixes (`$1.5m`) remain unchanged. Excess fractional digits are read without rounding.
 - **Dates:** full year-first numeric dates with hyphens or slashes, and Chinese dates with month/day labels. Day-first or month-first forms require an unambiguous order. A lone `2026年` or `2026年12月` no longer establishes a calendar date: it can describe elapsed years or months. These use ordinary number policy. Dotted text such as `2026.12.16` is read as written, not as a calendar date. Use `Date(year, month, day)` for caller-supplied semantics; explicit partial `Date` values remain supported.
 - **Time and duration:** AM/PM or standalone hour/minute labels establish clocks. Bare `HH:MM` stays intact because it can also be a citation or a score. `duration`, `elapsed`, `remaining` and their Chinese equivalents identify durations within the preceding 24 characters. Explicit units keep their meaning: `耗时1时30分` is one hour and thirty minutes. Units immediately followed by Han text are not sufficient, because they may begin a word.
 - **Time ranges, progress and zones:** unlabelled colon ranges and `MM:SS / MM:SS` stay intact. The old `time_range` and `progress` rule names remain accepted for compatibility, but no longer infer these meanings from text. Supply `Pair(Time(...), Time(...), "to")` or `Pair(Duration(...), Duration(...), "of")` when the caller knows the meaning. ISO date-times and `Time(8, 5, utc_offset=-300)` retain explicit time-zone support.
+- **Temperatures:** explicit `℃` and `℉` units use Celsius/Fahrenheit readings. Mandarin negative temperatures use “零下”. Bare degree signs, malformed numbers and arithmetic/range chains are not guessed.
 - **Percentages and ratios:** `%` and `‰` mark percentages and per mille. `ratio`, `score`, `odds`, `比例`, `比值` or `比分` distinguish a ratio from a clock.
 
 English years use cardinal readings, such as "two thousand twenty six". Chinese clocks include "整" at exact hours; amounts retain a zero major unit, as in "零元五分". The [language corpus](tests/cases) contains further examples and unsupported formats.
@@ -76,13 +77,21 @@ Bare Chinese hour labels (`3时`, `2点`, including `半`/`整`) use the ordinar
 
 Currency suffixes, including `圆`/`圓`, need a word boundary. A suffix followed immediately by Han text is ambiguous: `3圆形` and `222元件` retain ordinary number spelling, and `0.6元数据` remains a decimal plus the original word. Explicit `￥3圆` retains one currency reading. This deliberately forgoes minor-unit expansion in `3.4美元购买`; separate the amount or supply a structured `Money` value when its boundary is known. Chinese monetary scales must end at a boundary or precede a complete currency label. There is no phrase-specific `百亿补贴` exception.
 
-Clock/date-shaped fragments attached to ASCII identifiers stay literal (`id12:30`, `08:05Zoom`). Product names such as Python or Ubuntu do not establish version semantics; explicit version labels still do. These boundaries and tests are shared where applicable with Kotlin. They do not guarantee that arbitrary prose is unambiguous.
+Clock/date-shaped fragments attached to ASCII identifiers stay literal (`id12:30`, `08:05Zoom`). Product names such as Python or Ubuntu do not establish version semantics; explicit version labels still do. These automatic boundaries and readings are shared with Kotlin. They do not guarantee that arbitrary prose is unambiguous.
 
 Addresses using a `scheme://` prefix are protected as a whole, including FTP, file and custom schemes. Do not add word-specific pronunciation exceptions to recognition patterns. When text alone cannot establish a meaning, preserve it or require an explicit semantic value.
 
 Monetary candidates are consumed before validating their tails, including whitespace-separated scales. Rejected candidates are not scanned again as smaller amounts. Unknown scale abbreviations or plural scale words remain unchanged. Ordinary `dollar` and `pound` nouns do not identify a currency; use a currency code or configure a currency symbol. Kotlin spells quantities beyond its named cardinal scales exactly instead of recursively inventing larger scale names.
 
 Money recognition accepts Unicode horizontal spaces but rejects invalid leading-zero grouping (`¥0,100`), repeated bare currency symbols, and labels between two numbers (`2 USD 99`). A trailing unknown word, magnitude or minor unit is not discarded: `¥2.5　万` is supported, while `¥2.5　万左右`, `$50 cents` and even `Pay $12.50 today` remain unchanged. Use punctuation or a structured `Money` value when the boundary is known. This restriction deliberately trades coverage for preserving the original amount. Malformed clock and offset chains are consumed without recursive suffix retries; an ISO date-time combined with AM/PM is not accepted.
+
+## Cross-platform rule contract
+
+`tools/sync_text_grammar.py` generates Kotlin recognition, parsing and context patterns from the Python source; `sync_money_grammar.py` does the same for monetary grammar. Update the Python rules, regenerate both files, and commit the generated Kotlin source. Neither runtime invokes the generators. Semantic validators and renderers remain language-specific implementations, so generation alone is not proof of parity.
+
+`tests/shared/rules-contract.tsv` contains independently specified positive and negative readings. `rules-parity.tsv` adds exact bilingual results over the existing corpora, Unicode widths, sentence boundaries and thresholds 2/4/9/17; regenerate it with `tools/sync_rule_fixtures.py`. Python and Kotlin tests compare whole strings without removing spaces or hyphens. Python tests also check that both generated grammars and the parity fixture are current. Hosts additionally test source offsets, complete fallback, dictionary/span priority and their own digit-threshold behavior.
+
+Caller preprocessing remains authoritative: NVDA may already have replaced punctuation or user dictionary entries; Android honors explicit TtsSpan/LocaleSpan. Do not reconstruct removed punctuation to force identical results from different input. NVDA preserves fractional editing echoes without inventing a leading zero; Android receives complete utterances. These host contracts are tested separately.
 
 ## Shared monetary contract
 
@@ -111,6 +120,8 @@ python -m ruff check .
 python -m ruff format --check .
 python -m pyright
 python tools/sync_money_grammar.py --check
+python tools/sync_text_grammar.py --check
+python tools/sync_rule_fixtures.py --check
 python -m unittest discover -s tests -v
 gradle -p kotlin test --no-daemon --max-workers=1
 ```

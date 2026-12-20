@@ -105,6 +105,16 @@ def date(value: Date) -> str:
 	return text if value.year is None else text + " " + cardinal(str(value.year))
 
 
+def temperature(sign: str, whole: str, fraction: str | None, unit: str) -> str:
+	one = whole.lstrip("0") == "1" and (fraction is None or not fraction.strip("0"))
+	return (
+		_sign(sign)
+		+ _decimal(whole, fraction)
+		+ (" degree " if one else " degrees ")
+		+ ("Celsius" if unit == "℃" else "Fahrenheit")
+	)
+
+
 def time(value: Time) -> str:
 	hour = cardinal(str(value.hour))
 	if value.minute:

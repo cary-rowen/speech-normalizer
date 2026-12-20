@@ -43,6 +43,10 @@ def date(value: Date) -> str:
 	return zh.date(value, words=CANTONESE)
 
 
+def temperature(sign: str, whole: str, fraction: str | None, unit: str) -> str:
+	return zh.temperature(sign, whole, fraction, unit, words=CANTONESE)
+
+
 def time(value: Time) -> str:
 	return zh.time(value, words=CANTONESE)
 

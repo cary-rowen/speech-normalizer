@@ -25,6 +25,8 @@ jobs:
       - run: python -m ruff format --check .
       - run: python -m pyright
       - run: python tools/sync_money_grammar.py --check
+      - run: python tools/sync_text_grammar.py --check
+      - run: python tools/sync_rule_fixtures.py --check
       - run: python -I -m unittest discover -s tests -v
 
   kotlin:

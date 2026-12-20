@@ -3,14 +3,14 @@
 from collections.abc import Mapping
 import re
 
-from .money import parse_money
+from .money import parse_money, SPACE_POSSESSIVE
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Number, Percent, Ratio, Time, Value, Version
+from .values import Date, DateTime, Duration, Number, Percent, Ratio, Temperature, Time, Value, Version
 
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
 _VERSION = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?ai:version|build|release|v))[ :：]*$")
 _DURATION = re.compile(
-	r"(?:时长|時長|用时|用時|耗时|耗時|剩余|剩餘|已播放|(?<![A-Za-z0-9_])(?ai:duration|elapsed|remaining))[ :：]*$"
+	rf"(?:时长|時長|用时|用時|耗时|耗時|剩余(?:时间)?|剩餘(?:時間)?|已播放|倒计时|倒計時|播放进度|播放進度|(?<![A-Za-z0-9_])(?ai:duration|elapsed|remaining|countdown))[ :：]*{SPACE_POSSESSIVE}$"
 )
 _RATIO = re.compile(r"(?:比例|比值|比分|(?<![A-Za-z0-9_])(?ai:ratio|score|odds))[ :：]*$")
 _TIME = re.compile(
@@ -162,4 +162,8 @@ def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Va
 	if kind == "percent":
 		amount = raw[:-1].rstrip()
 		return Percent(amount, raw[-1] == "‰") if _NUMBER.fullmatch(amount) else None
+	if kind == "temperature":
+		amount = raw[:-1].rstrip()
+		if raw[-1] in ("℃", "℉") and _NUMBER.fullmatch(amount):
+			return Temperature(amount, "℃" if raw[-1] == "℃" else "℉")
 	return None

@@ -187,4 +187,72 @@ class NumberWords(private val chinese: Boolean) {
 	}
 
 	fun range(first: String, last: String) = first + word("至", " to ") + last
+
+	internal fun normalizedNumber(raw: String, spellWhole: Boolean = false): String {
+		val parts = raw.removePrefix("-").removePrefix("+").replace(",", "").split('.', limit = 2)
+		val whole = parts[0].ifEmpty { "0" }
+		val sign = if (raw.startsWith('-')) word("负", "minus ") else if (raw.startsWith('+')) word("正", "plus ") else ""
+		val integer = if (spellWhole) spellDigits(whole) else cardinal(whole).replace('-', ' ')
+		return sign + integer + if (parts.size == 1) "" else word(" 点 ", " point ") + spellDigits(parts[1])
+	}
+
+	internal fun clock(hours: Int, minutes: Int, seconds: String?, meridiem: String?, utcOffset: Int?): String {
+		var hour = hours
+		val result = StringBuilder()
+		if (chinese) {
+			if (meridiem != null) {
+				hour %= 12
+				val clock = hour + if (meridiem == "pm") 12 else 0
+				result.append(when (clock) { in 0..4 -> "凌晨"; in 5..7 -> "早上"; in 8..11 -> "上午"; 12 -> "中午"; in 13..18 -> "下午"; else -> "晚上" })
+				if (meridiem == "pm" && hour == 0) hour = 12
+			}
+			result.append(if (hour == 2) "两点" else normalizedNumber(hour.toString()) + "点")
+			if (minutes != 0 || seconds != null) result.append(if (minutes in 1..9) "零" else "").append(normalizedNumber(minutes.toString())).append("分")
+			else result.append("整")
+			if (seconds != null) result.append(normalizedNumber(seconds)).append("秒")
+		} else {
+			val spokenHour = normalizedNumber(hour.toString())
+			result.append(when {
+				minutes != 0 -> spokenHour + (if (minutes < 10) " oh " else " ") + normalizedNumber(minutes.toString())
+				hour == 0 || hour == 24 -> if (seconds == null) "midnight" else spokenHour + " hundred hours"
+				hour > 12 -> spokenHour + " hundred"
+				meridiem == null || seconds != null -> spokenHour + " o'clock"
+				else -> spokenHour
+			})
+			if (seconds != null) result.append(" and ").append(count(seconds, "second", "seconds"))
+			if (meridiem != null) result.append(if (meridiem == "am") " a m" else " p m")
+		}
+		if (utcOffset != null) {
+			result.append(word("协调世界时", " UTC"))
+			if (utcOffset != 0) {
+				result.append(if (utcOffset > 0) word("加", " plus") else word("减", " minus"))
+				val offset = kotlin.math.abs(utcOffset)
+				if (offset / 60 > 0) result.append(word(normalizedNumber((offset / 60).toString()) + "小时", " " + count((offset / 60).toString(), "hour", "hours")))
+				if (offset % 60 > 0) result.append(word(normalizedNumber((offset % 60).toString()) + "分", " " + count((offset % 60).toString(), "minute", "minutes")))
+			}
+		}
+		return result.toString()
+	}
+
+	private fun count(raw: String, singular: String, plural: String) = normalizedNumber(raw) + " " +
+		if ('.' !in raw && raw.trimStart('0') == "1") singular else plural
+
+	internal fun elapsed(hours: String?, minutes: String, seconds: String): String = if (chinese)
+		(hours?.let { normalizedNumber(it) + "小时" } ?: "") + normalizedNumber(minutes) + "分" + normalizedNumber(seconds) + "秒"
+		else (hours?.let { count(it, "hour", "hours") + " " } ?: "") + count(minutes, "minute", "minutes") + " " + count(seconds, "second", "seconds")
+
+	internal fun ratio(left: String, right: String) = normalizedNumber(left) + word("比", " to ") + normalizedNumber(right)
+
+	internal fun normalizedQuantity(raw: String, unit: String): String {
+		val number = raw.replace(",", "")
+		val sign = if (number.startsWith('-')) word("负", "minus ") else if (number.startsWith('+')) word("正", "plus ") else ""
+		val unsigned = number.removePrefix("-").removePrefix("+")
+		return when (unit) {
+			"%", "‰" -> if (chinese) sign + (if (unit == "%") "百分之" else "千分之") + normalizedNumber(unsigned)
+				else sign + normalizedNumber(unsigned) + if (unit == "%") " percent" else " per mille"
+			"℃", "℉" -> if (chinese) (if (number.startsWith('-')) "零下" else sign) + normalizedNumber(unsigned) + if (unit == "℃") "摄氏度" else "华氏度"
+				else sign + normalizedNumber(unsigned) + (if (BigDecimal(unsigned).compareTo(BigDecimal.ONE) == 0) " degree " else " degrees ") + if (unit == "℃") "Celsius" else "Fahrenheit"
+			else -> error("Unsupported quantity")
+		}
+	}
 }

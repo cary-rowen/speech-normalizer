@@ -6,8 +6,22 @@ from typing import Literal
 
 from .parsing import parse
 from .money import INVALID_TAIL, SPACE_POSSESSIVE
-from .recognize import TOKENS
-from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Span, Time, Value, Version
+from .recognize import TOKENS, HOST_TOKENS
+from .values import (
+	Date,
+	DateTime,
+	Duration,
+	Money,
+	Number,
+	Pair,
+	Percent,
+	Ratio,
+	Span,
+	Temperature,
+	Time,
+	Value,
+	Version,
+)
 from .verbalize import language_for, read_value, separate_words
 
 _DIGIT = re.compile(r"\d")
@@ -41,6 +55,7 @@ Rule = Literal[
 	"duration",
 	"datetime",
 	"percent",
+	"temperature",
 	"ratio",
 	"time_range",
 	"progress",
@@ -54,6 +69,7 @@ _VALUE_RULES: dict[type[Value], Rule] = {
 	Duration: "duration",
 	DateTime: "datetime",
 	Percent: "percent",
+	Temperature: "temperature",
 	Ratio: "ratio",
 }
 ALL_RULES: frozenset[Rule] = frozenset((*_VALUE_RULES.values(), "time_range", "progress"))
@@ -98,6 +114,7 @@ def scan(
 	*,
 	currencies: Mapping[str, str] | None = None,
 	enabled_rules: Collection[Rule] | None = None,
+	preserve_unicode_numbers: bool = False,
 ) -> Iterator[Span]:
 	"""Yield ordered source spans; preserve whitespace gaps and spans whose value is None."""
 	if enabled_rules is not None:
@@ -116,9 +133,11 @@ def scan(
 	currencies = currencies if currencies is not None else {}
 	quantity_protected_until = 0
 	version_protected_until = 0
-	for match in TOKENS.finditer(text):
+	for match in (HOST_TOKENS if preserve_unicode_numbers else TOKENS).finditer(text):
 		start, end = match.span()
 		kind = match.lastgroup or "plain"
+		if kind == "unicode_number":
+			kind = "number"
 		if kind == "space":
 			continue
 		if kind in ("plain", "newline", "protected"):
@@ -132,10 +151,11 @@ def scan(
 		in_quantity_chain = start < quantity_protected_until
 		in_version_chain = start < version_protected_until
 		in_protected_range = in_quantity_chain or in_version_chain
-		is_numeric_operand = kind in ("percent", "number", "integer")
+		is_numeric_operand = kind in ("percent", "temperature", "number", "integer")
 		percent_tail = (
 			_PERCENT_TAIL.match(text, end)
-			if kind in ("percent", "time", "duration") or (in_quantity_chain and is_numeric_operand)
+			if kind in ("percent", "temperature", "time", "duration")
+			or (in_quantity_chain and is_numeric_operand)
 			else None
 		)
 		if percent_tail:
@@ -259,7 +279,9 @@ def scan(
 			and text[end + 1].isalnum()
 		):
 			value = None
-		if isinstance(value, Percent) and (percent_tail or preceding and preceding in "+-－−＋–—~～/／"):
+		if isinstance(value, (Percent, Temperature)) and (
+			percent_tail or preceding and preceding in "+-－−＋–—~～/／"
+		):
 			value = None
 		if (
 			value is not None
@@ -267,8 +289,27 @@ def scan(
 			and (left in ("@", "%", "％", "‰", "/", "\\") or right in ("@", "%", "％", "‰", "\\"))
 		):
 			value = None
+		temperature_sign = (
+			kind == "temperature"
+			and left.isalnum()
+			and not left.isdecimal()
+			and not (left == "度" and start > 1 and text[start - 2].isdecimal())
+		)
 		if match[0][0] in "+＋-－−" and (
-			left and (left.isalnum() or left in "_+＋-－−%％‰℃℉") or preceding and preceding in "%％‰℃℉"
+			left
+			and (left.isalnum() or left in "_+＋-－−%％‰℃℉")
+			and not temperature_sign
+			or preceding
+			and preceding in "%％‰℃℉"
+		):
+			value = None
+		if (
+			preserve_unicode_numbers
+			and kind != "money"
+			and (
+				any(char.isdecimal() and not char.isascii() for char in match[0])
+				or any(char in "．，／－＋−–—" for char in match[0])
+			)
 		):
 			value = None
 		if enabled_rules is not None and value is not None:
@@ -296,12 +337,18 @@ def normalize(
 	spell_from: int = 17,
 	preserve_integers: bool = False,
 	enabled_rules: Collection[Rule] | None = None,
+	preserve_unicode_numbers: bool = False,
 ) -> str:
 	"""Normalize one language, preserving unrecognized text and source punctuation."""
 	language = language_for(locale)
 	parts: list[str] = []
 	cursor = 0
-	for span in scan(text, currencies=currencies, enabled_rules=enabled_rules):
+	for span in scan(
+		text,
+		currencies=currencies,
+		enabled_rules=enabled_rules,
+		preserve_unicode_numbers=preserve_unicode_numbers,
+	):
 		parts.append(text[cursor : span.start])
 		parts.append(
 			text[span.start : span.end]
