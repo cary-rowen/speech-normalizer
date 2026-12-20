@@ -6,7 +6,20 @@ from typing import Protocol
 from .currencies import FRACTION_DIGITS
 from .languages import en, yue, zh
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Money, Number, Pair, Percent, Ratio, Time, Value, Version
+from .values import (
+	Date,
+	DateTime,
+	Duration,
+	Money,
+	Number,
+	Pair,
+	Percent,
+	Ratio,
+	Temperature,
+	Time,
+	Value,
+	Version,
+)
 
 
 class _Language(Protocol):
@@ -16,6 +29,7 @@ class _Language(Protocol):
 	def number(self, sign: str, whole: str, fraction: str | None, spell_whole: bool) -> str: ...
 	def money(self, sign: str, whole: str, fraction: str | None, minor: int, currency: str) -> str: ...
 	def percent(self, sign: str, whole: str, fraction: str | None, per_mille: bool) -> str: ...
+	def temperature(self, sign: str, whole: str, fraction: str | None, unit: str) -> str: ...
 	def date(self, value: Date) -> str: ...
 	def time(self, value: Time) -> str: ...
 	def duration(self, value: Duration) -> str: ...
@@ -66,6 +80,9 @@ def read_value(value: object, language: _Language, spell_from: int, preserve_int
 	if isinstance(value, Percent):
 		sign, whole, fraction, _ = _amount(value.amount)
 		return language.percent(sign, whole.lstrip("0") or "0", fraction, value.per_mille)
+	if isinstance(value, Temperature):
+		sign, whole, fraction, _ = _amount(value.amount)
+		return language.temperature(sign, whole.lstrip("0") or "0", fraction, value.unit)
 	if isinstance(value, Date):
 		return language.date(value)
 	if isinstance(value, Time):

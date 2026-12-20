@@ -46,7 +46,7 @@ TIME_RANGE = (
 TOKENS = re.compile(
 	# Common integers bypass the contextual patterns; plain text is yielded in bounded chunks.
 	r"(?P<space>[ \t]+)"
-	+ rf"|(?P<integer>\d++(?![\dA-Za-z_@+.,．:：/／年月点點时時十百千万亿兆萬億~～至到\-－−–—]|{_HS}(?:{_CURRENCY}|(?ai:{_SCALE})(?![A-Za-z])|{_PERCENT}|{_MERIDIEM}|[十百千万亿兆萬億:：]|[-–—~～至到]{_HS}(?:[$¥￥€£]|\d))))"
+	+ rf"|(?P<integer>\d++(?![\dA-Za-z_@+.．:：/／年月点點时時十百千万亿兆萬億~～至到\-－−–—]|,\d|{_HS}(?:{_CURRENCY}|(?ai:{_SCALE})(?![A-Za-z])|{_PERCENT}|[℃℉]|{_MERIDIEM}|[十百千万亿兆萬億:：]|[-–—~～至到]{_HS}(?:[$¥￥€£]|\d))))"
 	+ rf"|(?P<protected>{_URI}[^\s<>\"，。；！？]+|{_PATH}|{_EMAIL}"
 	+ r"|(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?[eE][+-]?\d+"
 	+ rf"|{_MAC}"
@@ -59,9 +59,19 @@ TOKENS = re.compile(
 	+ rf"|(?P<time>(?<![\dA-Za-z_])(?<![\d:：][:：])(?:{_CLOCK}(?:{_HS}{_MERIDIEM})?(?:{_HS}{_ZONE})*+|{_MERIDIEM_CLOCK}|{_LABELED_CLOCK}))(?![\d:：])"
 	+ rf"|(?P<ratio>{_BOUNDARY}\d++(?:[ \t]*+[:：][ \t]*+\d++(?:[.,/]\d++)*+)++)(?![\d:：])"
 	+ rf"|(?P<percent>(?<![\d.．%％‰])(?:{_AMOUNT}){_HS}{_PERCENT}[\dA-Za-z_%％‰]*)"
+	+ rf"|(?P<temperature>(?<![\d.．%％‰℃℉])(?:{_AMOUNT}){_HS}[℃℉][\dA-Za-z_%％‰℃℉]*)"
 	+ rf"|(?P<number>{_NUMBER})"
 	+ rf"|(?P<newline>{_NEWLINE}(?:[ \t]*{_NEWLINE})*)"
 	+ rf"|(?P<plain>{_PLAIN}(?=\b|\s|$)|{_PLAIN}|.)",
+)
+
+# The hosts preserve unsupported widths as a complete numeric chain, not separately rescanned suffixes.
+_UNICODE_NUMBER = r"(?=\d)(?=(?![0-9])\d|[0-9]++(?:[.,][0-9]++)*+(?:．|[.,]?(?![0-9])\d))\d++(?:[.,．:：/／+\-－−＋–—]\d++)*+"
+HOST_TOKENS = re.compile(
+	TOKENS.pattern.replace(
+		"|(?P<percent>",
+		rf"|(?P<unicode_number>{_UNICODE_NUMBER})|(?P<percent>",
+	)
 )
 
 

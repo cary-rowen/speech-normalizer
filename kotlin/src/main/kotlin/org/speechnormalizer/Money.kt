@@ -63,8 +63,8 @@ internal object Money {
 		return sign + whole + if (tail.isNotEmpty()) "." + tail else ""
 	}
 
-	private fun ascii(raw: String): String {
-		val first = raw.indexOfFirst { it.code >= 128 && (it.isDigit() || it.isHighSurrogate() || it in "．，＋－−–") }
+	internal fun ascii(raw: String): String {
+		val first = raw.indexOfFirst { it.code >= 128 && (it.isDigit() || it.isHighSurrogate() || it in "．，：／＋－−–％") }
 		if (first < 0) return raw
 		return buildString(raw.length) {
 			append(raw, 0, first)
@@ -75,6 +75,7 @@ internal object Money {
 				val digit = if (Character.isDigit(cp)) Character.digit(cp, 10) else -1
 				if (digit >= 0) append(('0'.code + digit).toChar()) else appendCodePoint(when (cp) {
 					0xff0e -> '.'.code; 0xff0c -> ','.code; 0xff0b -> '+'.code
+					0xff1a -> ':'.code; 0xff0f -> '/'.code; 0xff05 -> '%'.code
 					0xff0d, 0x2212, 0x2013 -> '-'.code; else -> cp
 				})
 			}

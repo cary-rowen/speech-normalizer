@@ -12,6 +12,7 @@ from .values import (
 	Ratio as Ratio,
 	Span as Span,
 	Time as Time,
+	Temperature as Temperature,
 	Value as Value,
 	Version as Version,
 )

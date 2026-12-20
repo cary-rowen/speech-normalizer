@@ -95,6 +95,16 @@ class Percent:
 
 
 @dataclass(frozen=True, slots=True)
+class Temperature:
+	amount: str
+	unit: Literal["℃", "℉"]
+
+	def __post_init__(self) -> None:
+		if self.unit not in ("℃", "℉"):
+			raise ValueError("Unsupported temperature unit")
+
+
+@dataclass(frozen=True, slots=True)
 class Ratio:
 	left: int
 	right: int
@@ -107,7 +117,7 @@ class Pair:
 	relation: Literal["to", "of"]
 
 
-Value = Number | Version | Money | Date | Time | DateTime | Duration | Percent | Ratio | Pair
+Value = Number | Version | Money | Date | Time | DateTime | Duration | Percent | Temperature | Ratio | Pair
 
 
 class Span(NamedTuple):

@@ -2,93 +2,85 @@ package org.speechnormalizer
 
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.util.Locale
+import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 object TextFormats {
-	private const val amount = "[+-]?(?:[1-9][0-9]{0,2}(?:,[0-9]{3})++|[0-9]++)(?:\\.[0-9]++)?"
-	private const val hs = MoneyGrammar.horizontalSpace + "+"
-	private const val isoClock = """[Tt][\p{Nd}:：.．]++(?:$hs(?:[Zz](?![A-Za-z])|(?:[+＋\-－−–—]$hs)++[.．]?\p{Nd}++(?:[:：.．]\p{Nd}++)*+))*+"""
-	private const val calendar = """(?:\p{Nd}{4}[-－−–—/／]\p{Nd}++[-－−–—/／]\p{Nd}++(?:[-－−–—/／.．+＋]\p{Nd}++)*+(?:$isoClock)?|\p{Nd}{1,2}[-－−–—/／]\p{Nd}{1,2}[-－−–—/／]\p{Nd}{4}(?:[-－−–—/／.．+＋]\p{Nd}++)*+|(?:\p{Nd}{4}年)?\p{Nd}++月\p{Nd}++(?:日|[号號](?![\u3400-\u9fff\uf900-\ufaff])))"""
-	private const val labeledClock = """\p{Nd}++[点點时時]\p{Nd}++分(?:\p{Nd}++(?:[.．]\p{Nd}++)?秒)?(?![\p{Nd}\u3400-\u9fff\uf900-\ufaff])(?:[:：]\p{Nd}++(?:[.．]\p{Nd}++)*+)*+"""
-	// Unsupported numeric widths must protect the full chain, including any date-shaped suffix.
-	private const val unicodeNumber = """(?=\p{Nd})(?=(?![0-9])\p{Nd}|[0-9]++(?:[.,][0-9]++)*+(?:．|[.,]?(?![0-9])\p{Nd}))\p{Nd}++(?:[.,．:：/／+\-－−＋–—]\p{Nd}++)*+"""
-	private const val addressLabel = """(?<![\p{L}\p{N}_:.-])(?![A-Fa-f0-9]+:)[\p{L}\p{N}_.-]++:"""
-	private val pattern = Pattern.compile(
-		"""(?<literal>(?<![A-Za-z0-9._%+\-])(?:(?:[A-Za-z][A-Za-z0-9+.-]*://|www\.)[^\s<>"，。；！？]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+)|(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\|/(?![/\s])|\.\.?[\\/]|(?<![.-])[.-]*+[A-Za-z_][A-Za-z0-9_.-]*[/\\])[^\s<>"，。；！？（）();]+|(?<![A-Za-z0-9_])[+-]?[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+|(?:$addressLabel|(?<![A-Fa-f0-9:]))(?:(?:[A-Fa-f0-9]{1,4}:){7}[A-Fa-f0-9]{1,4}(?![A-Fa-f0-9:])|(?:[A-Fa-f0-9]{0,4}:){1,7}:[A-Fa-f0-9:.]*)|(?:$addressLabel|(?<![A-Za-z0-9_:]))(?:[A-Fa-f0-9]{2}:){5}[A-Fa-f0-9]{2}(?![A-Fa-f0-9:]))|""" +
-		"(?<money>" + MoneyGrammar.token + ")|" +
-		"""(?<clock>\p{Nd}++(?:[ \t]*+[:：][ \t]*+\p{Nd}++(?:[.,．/／+＋\-－−–—][.．]?\p{Nd}++)*+)++(?:[点點时時]\p{Nd}++分(?:\p{Nd}++(?:[.．]\p{Nd}++)?秒)?|[:：]*+)|$labeledClock)|""" +
-		"(?<unicodeNumber>$unicodeNumber)|" +
-		"(?<quantity>$amount$hs[%％‰℃℉][A-Za-z0-9_%％‰℃℉]*+)|" +
-		"""(?<date>$calendar)|""" +
-		// Consume the entire numeric candidate, including invalid grouping, in one pass.
-		"""(?<![0-9])(?<number>(?:(?<![A-Za-z0-9_%％－−＋])[+-](?!$calendar|$labeledClock|[0-9]++[ \t]*+[:：]))?(?:\p{Nd}++(?:[,.．]\p{Nd}++)*+|[.．]\p{Nd}++(?:[.．]\p{Nd}++)*+)(?:(?:[:：][0-9]++)++(?:[点點时時][0-9]++分(?:[0-9]++(?:[.．][0-9]++)?秒)?)?)?(?:$isoClock)?)""",
-	)
-	private val fields = Regex("[0-9]+")
-	private val quantity = Regex("($amount)$hs([%％‰℃℉])")
-	private val moneyTail = Regex(MoneyGrammar.invalidTail)
-	private val quantityTail = Regex(
-		"""(?:$hs[%％‰℃℉])?(?:[\\@#]|[.．][.．]?\p{Nd}|$hs[/／+＋\-－−–—~～](?:$hs[+＋\-－−–—])*+$hs[.．]?\p{Nd})""")
-	private const val slashOperand = """[+＋\-－−–—]?[.．]?\p{Nd}++(?:[.,．]\p{Nd}++)*+[%％‰℃℉]?"""
-	private val slashNumeric = Regex("""/$slashOperand(?:[+＋\-－−–—/／~～]++$slashOperand)*+(?<pending>[+＋\-－−–—/／~～]++)?""")
-	private val versionTail = Regex("""$hs[-+＋－−–—~～]$hs(?:[vV][ :：]*+)?\p{Nd}++(?:[.．]\p{Nd}++)++""")
-	private val quantitySuffix = Regex("$hs[%％‰℃℉]")
-	private val durationContext = Regex("""(?:时长|耗时|用时|剩余(?:时间)?|倒计时|播放进度|(?<![A-Za-z0-9_])(?i:duration|elapsed|remaining|countdown))[：:\s]*$""")
+	private val tokens = Pattern.compile(TextGrammar.tokens)
+	private val numberPattern = Regex(TextGrammar.number)
+	private val versionContext = Regex(TextGrammar.versionContext)
+	private val durationContext = Regex(TextGrammar.durationContext)
+	private val ratioContext = Regex(TextGrammar.ratioContext)
+	private val clockPattern = Regex(TextGrammar.time)
+	private val scaleSuffix = Pattern.compile(TextGrammar.scaleSuffix)
+	private val semanticTail = Pattern.compile(TextGrammar.semanticTail)
+	private val versionTail = Pattern.compile(TextGrammar.versionTail)
+	private val quantityTail = Pattern.compile(TextGrammar.quantityTail)
+	private val slashNumeric = Pattern.compile(TextGrammar.slashNumeric)
+	private val moneyTail = Pattern.compile(MoneyGrammar.invalidTail)
+	private val meridiemTail = Pattern.compile(TextGrammar.meridiemTail)
+	private val dataUnit = Pattern.compile(TextGrammar.dataUnit)
 	private val words = arrayOf(NumberWords(true), NumberWords(false))
-	private val versionContext = Regex("""(?:版本|(?<![A-Za-z0-9_])(?i:version|build|release|v))[ :：]*$""")
-	private val decimal = Regex("""[+-]?(?:[1-9][0-9]{0,2}(?:,[0-9]{3})++|[0-9]+)?\.[0-9]+""")
-	private val plainInteger = Regex("""[+-]?(?:[1-9][0-9]{0,2}(?:,[0-9]{3})++|[0-9]+)""")
-	private val scaleSuffix = Regex(MoneyGrammar.whitespace + "*+[十百千万亿兆萬億]")
-	private val semanticTail = Regex("""(?:[.,．][.．]?\p{Nd}|$hs(?:[:：/／\\+＋－–—−~\-]$hs\p{Nd}|[:：～]|[%％‰℃℉$¥￥€£]|\p{L}))""")
-	private val meridiemTail = Regex(MoneyGrammar.whitespace + "*+" + """[aApP]\.?[mM](?![A-Za-z0-9_])""")
-	private val clockFields = Regex("""[0-9]+(?:[:：][0-9]{2}){1,2}""")
-	private val labeledClockFields = Regex("""[0-9]{1,2}[时点][0-9]{1,2}分(?:[0-9]{1,2}秒)?""")
-	private val dataUnit = Regex("""(?i:(?:(?:[kmgtpezy]i?)?(?:bits?|bytes?)|[kmgtpezy]i?b|b(?=/s|ps))(?:/s|ps)?(?![a-z0-9_/\\]|\.[a-z0-9_]))""")
-	private fun asciiLetter(char: Char?) = char != null && (char in 'A'..'Z' || char in 'a'..'z')
-	private fun identifier(char: Char?) = char != null && (char in 'A'..'Z' || char in 'a'..'z' || char == '_')
-	private fun isHorizontalSpace(char: Char) =
-		char.isWhitespace() && char !in "\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029"
-	private fun hasAsciiDataUnit(text: String, offset: Int) =
-		dataUnit.matchAt(text, offset)?.value?.all { it.code < 128 } == true
-	private fun dottedVersionBefore(text: String, endIndex: Int): Boolean {
-		var pos = endIndex
-		while (pos > 0 && isHorizontalSpace(text[pos - 1])) pos--
+	private const val tokenPunctuation = "+-＋－−–—./\\$¥￥€£@[]:_"
+
+	private fun asciiLetter(cp: Int) = cp in 65..90 || cp in 97..122
+	private fun word(cp: Int) = Character.isLetterOrDigit(cp) || Character.getType(cp) in listOf(
+		Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt())
+	private fun horizontal(cp: Int) = (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) &&
+		cp !in listOf(10, 11, 12, 13, 28, 29, 30, 133, 0x2028, 0x2029)
+	private fun context(text: String, end: Int): String {
+		var start = end
+		repeat(24) { if (start > 0) start -= Character.charCount(text.codePointBefore(start)) }
+		return text.substring(start, end)
+	}
+	private fun before(text: String, start: Int) = if (start == 0) -1 else text.codePointBefore(start)
+	private fun after(text: String, end: Int) = if (end == text.length) -1 else text.codePointAt(end)
+	private fun contains(chars: String, cp: Int) = cp >= 0 && cp <= 0xffff && cp.toChar() in chars
+	private fun tokenCandidate(cp: Int) = Character.isLetterOrDigit(cp) ||
+		(cp in 0..0xffff && cp.toChar() in tokenPunctuation) || cp == 0xff0e
+	private fun dottedVersionBefore(text: String, end: Int): Boolean {
+		var pos = end
+		while (pos > 0 && horizontal(text.codePointBefore(pos))) pos -= Character.charCount(text.codePointBefore(pos))
 		var dots = 0
 		var digits = 0
 		while (pos > 0) {
 			val cp = text.codePointBefore(pos)
-			if (Character.isDigit(cp)) {
-				digits++
-				pos -= Character.charCount(cp)
-			} else if (digits > 0 && (cp == '.'.code || cp == '．'.code)) {
-				dots++
-				digits = 0
-				pos -= Character.charCount(cp)
-			} else break
+			if (Character.isDigit(cp)) { digits++; pos -= Character.charCount(cp) }
+			else if (digits > 0 && contains(".．", cp)) { dots++; digits = 0; pos-- }
+			else break
 		}
 		if (digits == 0 || dots == 0) return false
-		if (dots >= 2) return true
-		return versionContext.containsMatchIn(text.substring(maxOf(0, pos - 24), pos))
+		return dots >= 2 || versionContext.containsMatchIn(context(text, pos))
 	}
 
 	sealed interface Value {
 		fun render(words: NumberWords, spellFrom: Int = 17): String
 	}
-	private data class DateValue(val year: Int, val month: Int, val day: Int) : Value {
-		override fun render(words: NumberWords, spellFrom: Int) = words.date(year, month - 1, day)
-	}
-	private data class TimeValue(val hours: Int?, val minutes: Int?, val seconds: Int?, val duration: Boolean) : Value {
-		override fun render(words: NumberWords, spellFrom: Int) = if (duration) words.duration(hours, minutes, seconds)
-			else words.time(hours!!, minutes!!, seconds)
-	}
-	private data class QuantityValue(val number: String, val unit: String) : Value {
-		override fun render(words: NumberWords, spellFrom: Int) = words.quantity(number, unit)
-	}
-	private data class DecimalValue(val number: String) : Value {
+	private data class NumberValue(val raw: String) : Value {
 		override fun render(words: NumberWords, spellFrom: Int): String {
-			val whole = number.substringBefore('.').removePrefix("-").removePrefix("+")
-			return words.decimal(number, whole.length > 16 || whole.length >= spellFrom ||
-				whole.length > 1 && whole.startsWith('0'))
+			val whole = raw.removePrefix("-").removePrefix("+").substringBefore('.').replace(",", "").ifEmpty { "0" }
+			if ('.' !in raw && whole.length < spellFrom) return raw
+			return words.normalizedNumber(raw, whole.length >= spellFrom || whole.length > 1 && whole.startsWith('0'))
 		}
+	}
+	private data class DateValue(val year: Int?, val month: Int, val day: Int) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.date(year, month - 1, day).replace('-', ' ')
+	}
+	private data class TimeValue(val hours: Int, val minutes: Int, val seconds: String?, val meridiem: String?, val offset: Int?) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.clock(hours, minutes, seconds, meridiem, offset)
+	}
+	private data class DurationValue(val hours: String?, val minutes: String, val seconds: String) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.elapsed(hours, minutes, seconds)
+	}
+	private data class DateTimeValue(val date: DateValue, val time: TimeValue) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = date.render(words) + " " + time.render(words)
+	}
+	private data class QuantityValue(val amount: String, val unit: String) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.normalizedQuantity(amount, unit)
+	}
+	private data class RatioValue(val left: String, val right: String) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.ratio(left, right)
 	}
 	private data class VersionValue(val parts: List<String>) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.version(parts)
@@ -96,159 +88,254 @@ object TextFormats {
 	internal data class RangeValue(val first: Value, val last: Value) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.range(first.render(words, spellFrom), last.render(words, spellFrom))
 	}
-	data class Match(val start: Int, val end: Int, val chinese: Boolean, val value: Value?, val left: Char? = null, val right: Char? = null) {
+	data class Match(val start: Int, val end: Int, val chinese: Boolean, val value: Value?, val left: Char? = null, val right: Char? = null, val numeric: Boolean = true) {
 		fun render(chinese: Boolean, spellFrom: Int = 17): String? {
 			var spoken = value?.render(words[if (chinese) 0 else 1], spellFrom) ?: return null
-			if (asciiLetter(left) && asciiLetter(spoken.firstOrNull())) spoken = " $spoken"
-			if (asciiLetter(right) && asciiLetter(spoken.lastOrNull())) spoken += " "
+			if (left != null && asciiLetter(left.code) && spoken.firstOrNull()?.let { asciiLetter(it.code) } == true) spoken = " " + spoken
+			if (right != null && asciiLetter(right.code) && spoken.lastOrNull()?.let { asciiLetter(it.code) } == true) spoken += " "
 			return spoken
 		}
 	}
 
-	fun find(text: String, currencies: Map<String, String> = emptyMap()): List<Match> {
-		if (text.none { it.isDigit() || it.isHighSurrogate() }) return emptyList()
-		val matcher = pattern.matcher(text)
+	fun find(text: String, currencies: Map<String, String> = emptyMap()): List<Match> = scan(text, currencies, false)
+
+	/** Same conservative host policy as Python normalize(preserve_integers=True, preserve_unicode_numbers=True). */
+	fun normalize(text: String, chinese: Boolean, spellFrom: Int = 17, currencies: Map<String, String> = emptyMap()): String = buildString {
+		var cursor = 0
+		for (match in scan(text, currencies, true)) {
+			append(text, cursor, match.start)
+			append(match.render(chinese, spellFrom) ?: text.substring(match.start, match.end))
+			cursor = match.end
+		}
+		append(text, cursor, text.length)
+	}
+
+	private fun scan(text: String, currencies: Map<String, String>, includeIntegers: Boolean): List<Match> {
+		if (text.codePoints().noneMatch { Character.isDigit(it) }) return emptyList()
+		val contexts = HashMap<Pattern, Matcher>()
+		fun at(pattern: Pattern, start: Int): Int? {
+			// Reject impossible numeric suffixes before ART rebinds the full input for region().
+			if (pattern == scaleSuffix || pattern == meridiemTail) {
+				var next = start
+				while (next < text.length && (text[next].isWhitespace() || text[next] == '\u0085')) next++
+				val first = text.getOrNull(next) ?: return null
+				if (!first.isLetter()) return null
+			}
+			if (pattern == dataUnit && (start == text.length || !text[start].isLetter())) return null
+			val context = contexts.getOrPut(pattern) { pattern.matcher(text).useTransparentBounds(true).useAnchoringBounds(false) }
+			context.region(start, text.length)
+			return if (context.lookingAt()) context.end() else null
+		}
 		val result = ArrayList<Match>()
+		val matcher = tokens.matcher(text)
+		fun nextCandidate(from: Int): Int {
+			var offset = from
+			while (offset < text.length) {
+				val cp = text.codePointAt(offset)
+				if (tokenCandidate(cp)) return offset
+				offset += Character.charCount(cp)
+			}
+			return text.length
+		}
 		var quantityProtectedUntil = 0
 		var versionProtectedUntil = 0
-		while (matcher.find()) {
+		var search = nextCandidate(0)
+		while (search < text.length && matcher.find(search)) {
 			val start = matcher.start()
-			val raw = matcher.group().trimEnd()
-			val left = text.getOrNull(start - 1)
-			val right = text.getOrNull(start + raw.length)
-			var boundary = start
-			while (boundary > 0 && isHorizontalSpace(text[boundary - 1])) boundary--
-			val preceding = text.getOrNull(boundary - 1)
-			val semanticBoundary = identifier(left) || left != null && left in ".．/\\@#%％‰℃℉$¥￥=" ||
-				preceding != null && preceding in "+-－−＋–—~～/／"
-			val ambiguousSign = raw.first() in "+-" && (
-				left != null && (Character.isLetterOrDigit(text.codePointBefore(start)) || left in "_+-%％‰℃℉") &&
-					!(matcher.start("quantity") >= 0 && raw.last() in "℃℉" &&
-						!Character.isDigit(text.codePointBefore(start)) && left !in "℃℉%％‰" &&
-						!(left == '度' && start > 1 && Character.isDigit(text.codePointBefore(start - 1)))) ||
-				preceding != null && preceding in "%％‰℃℉"
-			)
-			val protectedBoundary = left != null && (left in ".．/\\@%％‰℃℉－−＋$¥￥€£" || Character.isDigit(text.codePointBefore(start))) ||
-				right != null && (right in "@%％‰℃℉" || Character.isDigit(text.codePointAt(start + raw.length)))
-			val embedded = start > 1 && text[start - 1] in ",:：" && Character.isDigit(text.codePointBefore(start - 1))
+			val end = matcher.end()
+			// Named-group lookup crosses JNI on Android; generated indices preserve the same capture layout.
+			val kind = TextGrammar.groups.first { matcher.start(it.second) >= 0 }.first.let { if (it == "unicodenumber") "number" else it }
+			if (kind == "space" || kind == "newline" || kind == "plain") {
+				search = nextCandidate(matcher.end())
+				continue
+			}
+			val raw = matcher.group()
+			if (kind == "protected") {
+				if (start < quantityProtectedUntil) {
+					val slash = slashNumeric.matcher(raw)
+					if (slash.matches()) at(quantityTail, end - (slash.group("pending")?.length ?: 0))?.let {
+						quantityProtectedUntil = maxOf(quantityProtectedUntil, it)
+					}
+				}
+				result.add(Match(start, end, false, null, numeric = false))
+				search = nextCandidate(end)
+				continue
+			}
 			val inQuantityChain = start < quantityProtectedUntil
 			val inVersionChain = start < versionProtectedUntil
-			val inProtectedRange = inQuantityChain || inVersionChain
-			val slash = if (inQuantityChain && matcher.start("literal") >= 0) slashNumeric.matchEntire(raw) else null
-			val isNumericOperand = matcher.start("quantity") >= 0 || matcher.start("number") >= 0 ||
-				matcher.start("unicodeNumber") >= 0 ||
-				slash != null
-			val quantityTailMatch = if (matcher.start("quantity") >= 0 || matcher.start("clock") >= 0 || inQuantityChain && isNumericOperand) {
-				quantityTail.matchAt(text, start + raw.length - (slash?.groups?.get("pending")?.value?.length ?: 0))
-			} else null
-			if (quantityTailMatch != null) {
-				quantityProtectedUntil = maxOf(quantityProtectedUntil, quantityTailMatch.range.last + 1)
-			}
-			if (matcher.start("number") >= 0 && plainInteger.matches(raw) &&
-				!inProtectedRange && !embedded && !ambiguousSign && !protectedBoundary &&
-				quantitySuffix.matchAt(text, start + raw.length) == null &&
-				!identifier(left) && (!identifier(right) || left != '/' && left != '\\' && hasAsciiDataUnit(text, start + raw.length)) &&
-				right != '@' && scaleSuffix.matchAt(text, start + raw.length) == null &&
-				meridiemTail.matchAt(text, start + raw.length) == null) continue
-			var value = if (inProtectedRange || embedded || ambiguousSign || protectedBoundary ||
-				semanticBoundary && (matcher.start("clock") >= 0 || matcher.start("quantity") >= 0)) null else when {
-				matcher.start("number") >= 0 -> number(raw, text, start)
-				matcher.start("money") >= 0 -> if (moneyTail.matchAt(text, start + raw.length) != null) null else Money.parse(raw, currencies)
-				matcher.start("date") >= 0 -> if (identifier(left) || identifier(right) ||
-					left != null && left in ".．:/\\#=+＋－−–—-" || right != null && right in "．:/\\#=+＋－−–—-" ||
-					right == '.' && start + raw.length + 1 < text.length && Character.isLetterOrDigit(text.codePointAt(start + raw.length + 1)) ||
-					versionContext.containsMatchIn(text.substring(maxOf(0, start - 24), start))) null else date(raw)
-				matcher.start("clock") >= 0 -> if (quantityTailMatch != null || semanticTail.matchAt(text, start + raw.length) != null ||
-					right != null && right in "_/\\@#℃℉") null else
-					clock(raw, durationContext.containsMatchIn(text.substring(maxOf(0, start - 24), start)))
-				matcher.start("quantity") >= 0 -> if (quantityTailMatch != null) null else quantity.matchEntire(raw)?.let {
-					QuantityValue(it.groupValues[1], it.groupValues[2].replace('％', '%'))
-				}
-				else -> null
-			}
-			if (value is VersionValue || inVersionChain || matcher.start("unicodeNumber") >= 0 && dottedVersionBefore(text, start + raw.length)) {
-				val versionTailMatch = versionTail.matchAt(text, start + raw.length)
-				if (versionTailMatch != null) {
-					versionProtectedUntil = maxOf(versionProtectedUntil, versionTailMatch.range.last + 1)
-					value = null
-				}
+			val numeric = kind in listOf("integer", "number", "percent", "temperature")
+			val tail = if (kind in listOf("percent", "temperature", "time", "duration") || inQuantityChain && numeric)
+				at(quantityTail, end) else null
+			if (tail != null) quantityProtectedUntil = maxOf(quantityProtectedUntil, tail)
+			var value = if (inQuantityChain || inVersionChain) null else if (kind == "integer") NumberValue(raw)
+				else parse(kind, raw, context(text, start), currencies)
+			val left = before(text, start)
+			val right = after(text, end)
+			var boundary = start
+			while (boundary > 0 && horizontal(text.codePointBefore(boundary))) boundary -= Character.charCount(text.codePointBefore(boundary))
+			val preceding = before(text, boundary)
+			if (kind == "money" && at(moneyTail, end) != null) value = null
+			if (value is NumberValue || value is VersionValue) {
+				val versionPrefix = value is VersionValue && contains("vV", left) &&
+					(start == 1 || !((asciiLetter(before(text, start - 1)) || before(text, start - 1) in 48..57) || before(text, start - 1) == 95))
+				val unitEnd = at(dataUnit, end)
+				val data = value is NumberValue && !contains("/\\", left) && unitEnd != null && text.substring(end, unitEnd).all { it.code < 128 }
+				if ((asciiLetter(left) || left == 95) && !versionPrefix || (asciiLetter(right) || right == 95) && !data) value = null
+				else if (contains(".．/\\@%％‰$¥￥€£", left) || contains("@%％‰", right)) value = null
+				else if (contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1))) value = null
+				else if (value is NumberValue && (at(scaleSuffix, end) != null || at(meridiemTail, end) != null)) value = null
+			} else if (value != null && kind != "money" && (asciiLetter(left) || left == 95 || asciiLetter(right) || right == 95)) value = null
+			if ((value is TimeValue || value is DurationValue || value is RatioValue || value is DateTimeValue) &&
+				(tail != null || at(semanticTail, end) != null || contains(".．/\\@", left))) value = null
+			if ((value is TimeValue || value is DurationValue) && contains("-+－＋−–—~～", preceding)) value = null
+			if (value is VersionValue || inVersionChain) at(versionTail, end)?.let {
+				versionProtectedUntil = maxOf(versionProtectedUntil, it)
+				value = null
 			}
 			if (value is VersionValue) {
-				if (preceding != null && preceding in "+-－−＋–—~～" &&
-					!(preceding == '-' && boundary == start && boundary > 1 &&
-						(asciiLetter(text[boundary - 2]) || text[boundary - 2] in '0'..'9') &&
-						!dottedVersionBefore(text, boundary - 1))) {
-					value = null
-				} else {
-					var labelPos = start
-					while (labelPos > 0 && text[labelPos - 1] in " :：") labelPos--
-					if (labelPos > 0 && (text[labelPos - 1] == 'v' || text[labelPos - 1] == 'V') &&
-						(labelPos == 1 || !identifier(text[labelPos - 2]) && text[labelPos - 2] !in '0'..'9')) {
-						var vBoundary = labelPos - 1
-						while (vBoundary > 0 && isHorizontalSpace(text[vBoundary - 1])) vBoundary--
-						val vPreceding = text.getOrNull(vBoundary - 1)
-						if (vPreceding != null && vPreceding in "+-－−＋–—~～" && dottedVersionBefore(text, vBoundary - 1)) {
-							value = null
-						}
+				if (contains("-+－＋−–—~～", preceding) && !(preceding == 45 && boundary == start && boundary > 1 &&
+					(asciiLetter(before(text, boundary - 1)) || before(text, boundary - 1) in 48..57) && !dottedVersionBefore(text, boundary - 1))) value = null
+				else {
+					var label = start
+					while (label > 0 && text[label - 1] in " :：") label--
+					if (label > 0 && text[label - 1] in "vV" && (label == 1 ||
+						!(asciiLetter(before(text, label - 1)) || before(text, label - 1) in 48..57 || before(text, label - 1) == 95))) {
+						var vBoundary = label - 1
+						while (vBoundary > 0 && horizontal(text.codePointBefore(vBoundary))) vBoundary -= Character.charCount(text.codePointBefore(vBoundary))
+						if (contains("-+－＋−–—~～", before(text, vBoundary)) && dottedVersionBefore(text, vBoundary - 1)) value = null
 					}
 				}
 			}
-			result.add(Match(start, start + raw.length, raw.any { it in '\u3400'..'\u9fff' }, value, left, right))
+			if ((value is DateValue || value is DateTimeValue) && (contains("-+－＋−–—:=#", left) ||
+				contains("/\\:：-+－＋−–—=#", right) || right == 46 && end + 1 < text.length && word(after(text, end + 1)))) value = null
+			if (value is QuantityValue && (tail != null || contains("+-－−＋–—~～/／", preceding))) value = null
+			if (value != null && value !is NumberValue && value !is VersionValue &&
+				(contains("@%％‰/\\", left) || contains("@%％‰\\", right))) value = null
+			val temperatureSign = kind == "temperature" && word(left) && !Character.isDigit(left) &&
+				!contains("_+＋-－−%％‰℃℉", left) && !(left == '度'.code && start > 1 && Character.isDigit(before(text, start - 1)))
+			if (raw.first() in "+＋-－−" && ((word(left) || contains("_+＋-－−%％‰℃℉", left)) && !temperatureSign ||
+				contains("%％‰℃℉", preceding))) value = null
+			// Match the hosts' conservative Unicode-number policy; monetary widths have an explicit grammar.
+			if (kind != "money" && (raw.codePoints().anyMatch { Character.isDigit(it) && it !in 48..57 } || raw.any { it in "．，／－＋−–—" })) value = null
+			// Ordinary integers remain the host's digit-threshold fallback.
+			if (!includeIntegers && value is NumberValue && '.' !in value.raw) {
+				search = nextCandidate(end)
+				continue
+			}
+			result.add(Match(start, end, raw.any { it in '\u3400'..'\u9fff' }, value, text.getOrNull(start - 1), text.getOrNull(end)))
+			search = nextCandidate(end)
 		}
 		return result
 	}
 
-	private fun number(raw: String, text: String, start: Int): Value? {
-		val explicit = versionContext.containsMatchIn(text.substring(maxOf(0, start - 24), start))
-		val left = text.getOrNull(start - 1)
-		val right = text.getOrNull(start + raw.length)
-		val attachedUnit = !explicit && decimal.matches(raw) && left != '/' && left != '\\' &&
-			hasAsciiDataUnit(text, start + raw.length)
-		if (identifier(left) && !(explicit && (left == 'v' || left == 'V')) || identifier(right) && !attachedUnit) return null
-		if (left != null && left in ".．/\\@%％‰℃℉－−＋$¥￥€£" || scaleSuffix.matchAt(text, start + raw.length) != null) return null
-		if (raw.startsWith('.') && (left == '/' || left == '\\' || start > 0 && Character.isLetterOrDigit(text.codePointBefore(start)))) return null
-		if (right == '@' || quantitySuffix.matchAt(text, start + raw.length) != null) return null
-		if (!explicit && decimal.matches(raw)) {
-			if (meridiemTail.matchAt(text, start + raw.length) != null) return null
-			val number = raw.replace(",", "")
-			return DecimalValue(if (number.startsWith('.')) "0$number" else
-				if (number.startsWith("+.")) "+0${number.substring(1)}" else
-				if (number.startsWith("-.")) "-0${number.substring(1)}" else number)
-		}
+	private fun version(raw: String, explicit: Boolean = false): VersionValue? {
 		val parts = raw.split('.')
-		if (parts.size < (if (explicit) 2 else 3) || parts.any { it.isEmpty() || it.any { char -> char !in '0'..'9' } }) return null
+		if (parts.size < (if (explicit) 2 else 3) || parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
 		if (!explicit && parts.size == 4 && parts.all { it.length <= 3 && it.toInt() <= 255 }) return null
 		return VersionValue(parts)
 	}
 
-	private fun date(raw: String): Value? {
-		if (raw.any { it !in '0'..'9' && it !in "-/年月日号號" }) return null
-		if (raw.takeWhile { it.isDigit() }.length != 4) return null
-		if (raw.startsWith('0') && '年' !in raw) return null
-		if ('-' in raw && '/' in raw) return null
-		val pieces = fields.findAll(raw).map { it.value }.toList()
-		if (pieces.size != 3 || pieces.drop(1).any { it.length > 2 }) return null
-		val values = pieces.map { it.toIntOrNull() ?: return null }
-		if (values.size != 3 || values[0] == 0) return null
-		return try {
-			LocalDate.of(values[0], values[1], values[2])
-			DateValue(values[0], values[1], values[2])
-		} catch (_: DateTimeException) { null }
+	private fun parse(kind: String, original: String, preceding: String, currencies: Map<String, String>): Value? {
+		val raw = Money.ascii(original)
+		if (kind in listOf("number", "date") && '.' in raw && versionContext.containsMatchIn(preceding)) return version(raw, true)
+		if (kind == "number") return if (numberPattern.matches(raw)) NumberValue(raw) else version(raw)
+		if (kind == "money") return Money.parse(original, currencies)
+		if (kind == "date") return if ('.' in raw) version(raw) else date(raw, preceding)
+		if (kind == "datetime") {
+			val pieces = raw.split('T', 't')
+			if (pieces.size != 2 || pieces[1].any { it in "aApP" }) return null
+			val date = date(pieces[0], preceding) ?: return null
+			val time = clock(pieces[1], false) as? TimeValue ?: return null
+			return DateTimeValue(date, time)
+		}
+		if (kind in listOf("time", "duration", "timerange", "ratio")) {
+			if (ratioContext.containsMatchIn(preceding) && Regex("[0-9]+[ \\t]*:[ \\t]*[0-9]+").matches(raw)) {
+				val parts = raw.split(':').map { it.trim() }
+				if (parts.any { it.length > 4300 }) return null
+				return RatioValue(parts[0].trimStart('0').ifEmpty { "0" }, parts[1].trimStart('0').ifEmpty { "0" })
+			}
+			if (kind != "time" || '-' in raw) return null
+			val value = clock(raw, durationContext.containsMatchIn(preceding))
+			if (value is TimeValue && value.meridiem == null && raw.none { it in "点點时時" }) return null
+			return value
+		}
+		if (kind == "percent" || kind == "temperature") {
+			val number = raw.dropLast(1).trimEnd()
+			if (!numberPattern.matches(number)) return null
+			return QuantityValue(number, raw.takeLast(1))
+		}
+		return null
 	}
 
-	private fun clock(raw: String, duration: Boolean): Value? {
-		if (!clockFields.matches(raw) && !labeledClockFields.matches(raw)) return null
-		if (!duration && raw.any { it == ':' || it == '：' }) return null
-		if (raw.any { it == ':' || it == '：' } && !clockFields.matches(raw)) return null
-		val pieces = fields.findAll(raw).map { it.value }.toList()
-		if (pieces.size !in 2..3) return null
-		val values = pieces.map { it.toIntOrNull() ?: return null }
-		if (values.drop(1).any { it !in 0..59 }) return null
-		if (duration && raw.any { it == ':' || it == '：' }) return if (values.size == 2) TimeValue(null, values[0], values[1], true)
-			else TimeValue(values[0], values[1], values[2], true)
-		if (duration && raw.any { it == '时' || it == '時' }) return TimeValue(values[0], values[1], values.getOrNull(2), true)
-		if (pieces[0].length > 2 || values[0] !in 0..24 || (values[0] == 24 && values.drop(1).any { it != 0 })) return null
-		return TimeValue(values[0], values[1], values.getOrNull(2), false)
+	private fun date(raw: String, preceding: String): DateValue? {
+		if (versionContext.containsMatchIn(preceding)) return null
+		val labeled = raw.any { it in "年月" }
+		if (!labeled && raw.filter { it in "-/" }.toSet().size != 1) return null
+		var parts = raw.trimEnd('年', '月', '日', '号', '號').split(Regex("[-/年月日号號]"))
+		if (parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
+		if (labeled) {
+			if (parts.size !in 2..3 || parts.takeLast(2).any { it.length > 2 }) return null
+			val numbers = parts.map { it.toIntOrNull() ?: return null }
+			val year = if ('年' in raw) numbers.first() else null
+			if (year != null && (year !in 1..9999 || numbers.size != 3)) return null
+			if (year == null && numbers.size != 2) return null
+			return validatedDate(year, numbers[numbers.size - 2], numbers.last())
+		}
+		if (parts.size != 3) return null
+		if (parts[0].length != 4) {
+			val first = parts[0].toIntOrNull() ?: return null
+			val second = parts[1].toIntOrNull() ?: return null
+			parts = when { first > 12 -> listOf(parts[2], parts[1], parts[0])
+				second > 12 || first == second -> listOf(parts[2], parts[0], parts[1])
+				else -> return null }
+		}
+		if (parts[0].startsWith('0') || parts[0].length != 4 || parts.drop(1).any { it.length > 2 }) return null
+		return validatedDate(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
 	}
 
+	private fun validatedDate(year: Int?, month: Int, day: Int): DateValue? = try {
+		LocalDate.of(year ?: 2000, month, day)
+		DateValue(year, month, day)
+	} catch (_: DateTimeException) { null }
+
+	private fun clock(original: String, durationContext: Boolean): Value? {
+		var raw = original
+		var duration = durationContext
+		if (raw.any { it in "点點时時" }) {
+			if (':' in raw) return null
+			duration = duration && raw.none { it in "点點" }
+			var parts = raw.trimEnd('分', '秒').split(Regex("[点點时時分秒]"))
+			if (parts.size !in 2..3) return null
+			if (duration && parts.size == 2) parts = parts + "00"
+			raw = parts.joinToString(":") { it.substringBefore('.').padStart(2, '0') + if ('.' in it) "." + it.substringAfter('.') else "" }
+		}
+		val groups = clockPattern.matchEntire(raw)?.groupValues ?: return null
+		val hour = groups[1].toIntOrNull() ?: return null
+		val minute = groups[2].ifEmpty { "0" }.toInt()
+		val seconds = groups[3].takeIf { it.isNotEmpty() }
+		val meridiem = groups[4].takeIf { it.isNotEmpty() }?.lowercase(Locale.ROOT)?.plus("m")
+		val zone = groups[5].takeIf { it.isNotEmpty() }
+		if (':' !in raw && meridiem == null) return null
+		if (seconds != null && seconds.substringBefore('.').toInt() > 59) return null
+		if (duration) {
+			if (meridiem != null || zone != null) return null
+			if (seconds != null && minute > 59) return null
+			return if (seconds == null) DurationValue(null, hour.toString(), minute.toString())
+				else DurationValue(hour.toString(), minute.toString(), seconds)
+		}
+		if (groups[1].length > 2 || hour !in 0..24 || minute !in 0..59 ||
+			hour == 24 && (minute != 0 || seconds != null && seconds.any { it != '0' && it != '.' }) ||
+			meridiem != null && hour !in 1..12) return null
+		var offset: Int? = null
+		if (zone != null) {
+			offset = 0
+			if (!zone.equals("z", true)) {
+				val h = zone.substring(1, 3).toInt()
+				val m = zone.substring(4).toInt()
+				if (m > 59 || h * 60 + m > 840) return null
+				offset = (h * 60 + m) * if (zone[0] == '-') -1 else 1
+			}
+		}
+		return TimeValue(hour, minute, seconds, meridiem, offset)
+	}
 }
