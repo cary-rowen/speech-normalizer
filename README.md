@@ -10,10 +10,10 @@ The library recognizes expressions and supplies readings. Your application owns 
 Requires Python 3.11 or later. There are no runtime dependencies.
 
 ```sh
-python -m pip install "speech-normalizer @ git+https://github.com/cary-rowen/speech-normalizer.git"
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.1
 ```
 
-Pin the Git dependency to a full commit hash in your application's dependency file. For development from a checkout, run `python -m pip install -e ".[dev]"`.
+The public package index requires no account or token. Pin the version in your dependency file. For development from a checkout, run `python -m pip install -e ".[dev]"`.
 
 ```pycon
 >>> from speech_normalizer import Time, normalize, read
@@ -38,7 +38,22 @@ For a TTS application that should keep ordinary integers below its spelling thre
 
 ## Kotlin/JVM and Android
 
-Use the checked-out [kotlin/](kotlin/) directory as a Gradle subproject. See the [Gradle setup](docs/integration.md#gradle-setup) for the settings and dependency entries. Building requires JDK 17 or later; CI uses Gradle 9.1.0.
+Add the public Maven repository to your Gradle settings, then add the dependency:
+
+```kotlin
+// settings.gradle.kts, inside dependencyResolutionManagement.repositories
+maven("https://cary-rowen.github.io/speech-normalizer/maven/") {
+	content { includeGroup("io.github.cary-rowen") }
+}
+mavenCentral()
+
+// Consuming module's build.gradle.kts
+dependencies {
+	implementation("io.github.cary-rowen:speech-normalizer:0.1.1")
+}
+```
+
+The library targets JVM 17 and is built with Kotlin 2.3.20. See [Gradle setup](docs/integration.md#gradle-setup) for complete configuration and source-project integration.
 
 ```kotlin
 import org.speechnormalizer.TextFormats
