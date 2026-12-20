@@ -26,6 +26,7 @@ object TextFormats {
 	private val meridiemTail by lazy { Pattern.compile(TextGrammar.meridiemTail) }
 	private val dataUnit by lazy { Pattern.compile(TextGrammar.dataUnit) }
 	private val words = arrayOf(NumberWords(true), NumberWords(false))
+	private const val tokenPunctuation = "+-＋－−–—./\\$¥￥€£@[]:_"
 
 	private fun asciiLetter(cp: Int) = cp in 65..90 || cp in 97..122
 	private fun word(cp: Int) = Character.isLetterOrDigit(cp) || Character.getType(cp).let {
@@ -41,6 +42,8 @@ object TextFormats {
 	private fun before(text: String, start: Int) = if (start == 0) -1 else text.codePointBefore(start)
 	private fun after(text: String, end: Int) = if (end == text.length) -1 else text.codePointAt(end)
 	private fun contains(chars: String, cp: Int) = cp >= 0 && cp <= 0xffff && cp.toChar() in chars
+	private fun tokenCandidate(cp: Int) = Character.isLetterOrDigit(cp) ||
+		(cp in 0..0xffff && cp.toChar() in tokenPunctuation) || cp == 0xff0e
 	private fun dottedVersionBefore(text: String, end: Int): Boolean {
 		var pos = end
 		while (pos > 0 && horizontal(text.codePointBefore(pos))) pos -= Character.charCount(text.codePointBefore(pos))
@@ -144,14 +147,25 @@ object TextFormats {
 		}
 		val result = ArrayList<Match>()
 		val matcher = tokens.matcher(text)
+		fun nextCandidate(from: Int): Int {
+			var offset = from
+			while (offset < text.length) {
+				val cp = text.codePointAt(offset)
+				if (tokenCandidate(cp)) return offset
+				offset += Character.charCount(cp)
+			}
+			return text.length
+		}
 		var quantityProtectedUntil = 0
 		var versionProtectedUntil = 0
-		while (matcher.find()) {
+		var search = nextCandidate(0)
+		while (search < text.length && matcher.find(search)) {
 			val start = matcher.start()
 			val end = matcher.end()
 			// Named-group lookup crosses JNI on Android; generated indices preserve the same capture layout.
 			val kind = TextGrammar.groups.first { matcher.start(it.second) >= 0 }.first.let { if (it == "unicodenumber") "number" else it }
 			if (kind == "space" || kind == "newline" || kind == "plain") {
+				search = nextCandidate(matcher.end())
 				continue
 			}
 			val raw = matcher.group()
@@ -163,6 +177,7 @@ object TextFormats {
 					}
 				}
 				result.add(Match(start, end, false, null, numeric = false))
+				search = nextCandidate(end)
 				continue
 			}
 			val inQuantityChain = start < quantityProtectedUntil
@@ -223,9 +238,11 @@ object TextFormats {
 			if (kind != "money" && (raw.codePoints().anyMatch { Character.isDigit(it) && it !in 48..57 } || raw.any { it in "．，／－＋−–—" })) value = null
 			// Ordinary integers remain the host's digit-threshold fallback.
 			if (!includeIntegers && value is NumberValue && '.' !in value.raw) {
+				search = nextCandidate(end)
 				continue
 			}
 			result.add(Match(start, end, raw.any { it in '\u3400'..'\u9fff' }, value, text.getOrNull(start - 1), text.getOrNull(end)))
+			search = nextCandidate(end)
 		}
 		return result
 	}
