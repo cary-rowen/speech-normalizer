@@ -8,11 +8,15 @@ from typing import Literal, NamedTuple
 
 @dataclass(frozen=True, slots=True)
 class Number:
+	"""A decimal string, preserving signs, grouping and fractional zeros."""
+
 	digits: str
 
 
 @dataclass(frozen=True, slots=True)
 class Version:
+	"""At least two ASCII digit components, read individually rather than as decimals."""
+
 	parts: tuple[str, ...]
 
 	def __post_init__(self) -> None:
@@ -22,12 +26,16 @@ class Version:
 
 @dataclass(frozen=True, slots=True)
 class Money:
+	"""A decimal amount and an explicit currency code, validated when read."""
+
 	amount: str
 	currency: str
 
 
 @dataclass(frozen=True, slots=True)
 class Date:
+	"""A calendar date with one-based months; year or day may be omitted."""
+
 	year: int | None
 	month: int | None = None
 	day: int | None = None
@@ -51,6 +59,8 @@ def _check_seconds(value: str | None) -> None:
 
 @dataclass(frozen=True, slots=True)
 class Time:
+	"""A clock time; second is a decimal string and utc_offset is minutes from UTC."""
+
 	hour: int
 	minute: int = 0
 	second: str | None = None
@@ -72,6 +82,8 @@ class Time:
 
 @dataclass(frozen=True, slots=True)
 class Duration:
+	"""Elapsed time; minutes may exceed 59 only when hours is omitted."""
+
 	minutes: int
 	seconds: str = "0"
 	hours: int | None = None
@@ -84,18 +96,24 @@ class Duration:
 
 @dataclass(frozen=True, slots=True)
 class DateTime:
+	"""An explicitly paired date and clock time."""
+
 	date: Date
 	time: Time
 
 
 @dataclass(frozen=True, slots=True)
 class Percent:
+	"""A decimal amount in percent, or per mille when per_mille is True."""
+
 	amount: str
 	per_mille: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class Temperature:
+	"""A decimal amount with an explicit Celsius or Fahrenheit symbol."""
+
 	amount: str
 	unit: Literal["℃", "℉"]
 
@@ -106,12 +124,16 @@ class Temperature:
 
 @dataclass(frozen=True, slots=True)
 class Ratio:
+	"""Two nonnegative integer terms, validated when read."""
+
 	left: int
 	right: int
 
 
 @dataclass(frozen=True, slots=True)
 class Pair:
+	"""Two explicit semantic values joined by a to/of relation."""
+
 	first: Time | Duration | Money
 	second: Time | Duration | Money
 	relation: Literal["to", "of"]
@@ -121,6 +143,8 @@ Value = Number | Version | Money | Date | Time | DateTime | Duration | Percent |
 
 
 class Span(NamedTuple):
+	"""An inclusive start and exclusive end in source code points; None preserves the text."""
+
 	start: int
 	end: int
 	value: Value | None

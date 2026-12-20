@@ -6,6 +6,7 @@ import java.util.Locale
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
+/** Automatic Mandarin/English readings with conservative fallback and UTF-16 source ranges. */
 object TextFormats {
 	private val tokens = Pattern.compile(TextGrammar.tokens)
 	private val numberPattern = Regex(TextGrammar.number)
@@ -88,7 +89,13 @@ object TextFormats {
 	internal data class RangeValue(val first: Value, val last: Value) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.range(first.render(words, spellFrom), last.render(words, spellFrom))
 	}
+	/**
+	 * Source interval [start, end). A null value preserves the entire interval.
+	 * [chinese] is a Han-script hint, not the output language; [numeric] distinguishes numeric
+	 * candidates from protected nonnumeric text. Rejected numeric candidates still stay whole.
+	 */
 	data class Match(val start: Int, val end: Int, val chinese: Boolean, val value: Value?, val left: Char? = null, val right: Char? = null, val numeric: Boolean = true) {
+		/** Read this match, including Latin word separation; null means copy its source unchanged. */
 		fun render(chinese: Boolean, spellFrom: Int = 17): String? {
 			var spoken = value?.render(words[if (chinese) 0 else 1], spellFrom) ?: return null
 			if (left != null && asciiLetter(left.code) && spoken.firstOrNull()?.let { asciiLetter(it.code) } == true) spoken = " " + spoken
@@ -97,9 +104,17 @@ object TextFormats {
 		}
 	}
 
+	/**
+	 * Find ordered ranges for custom voice routing. Ordinary integers are omitted for the host
+	 * to handle in the gaps. Use [normalize] to apply the built-in integer spelling threshold.
+	 */
 	fun find(text: String, currencies: Map<String, String> = emptyMap()): List<Match> = scan(text, currencies, false)
 
-	/** Same conservative host policy as Python normalize(preserve_integers=True, preserve_unicode_numbers=True). */
+	/**
+	 * Normalize a complete string. True selects Mandarin; false selects US English.
+	 * Keeps short ordinary integers and unsupported Unicode forms, matching Python with
+	 * preserve_integers=True and preserve_unicode_numbers=True. Currency symbols need explicit mappings.
+	 */
 	fun normalize(text: String, chinese: Boolean, spellFrom: Int = 17, currencies: Map<String, String> = emptyMap()): String = buildString {
 		var cursor = 0
 		for (match in scan(text, currencies, true)) {

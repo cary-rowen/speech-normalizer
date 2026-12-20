@@ -1,14 +1,28 @@
 package org.speechnormalizer
 
 import java.util.Base64
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuleParityTest {
-	@Test(timeout = 10000) fun repeatedUnicodePrefixesUseBoundedContext() {
-		for (size in listOf(4000, 8000, 16000, 32000)) {
-			val source = "😀1.2, ".repeat(size / 7)
-			assertTrue(TextFormats.normalize(source, true).startsWith("😀一 点 二, "))
+	@Test fun sharedRuleContractExpectations() {
+		javaClass.getResourceAsStream("/rules-contract.tsv")!!.bufferedReader().useLines { rows ->
+			for (row in rows) {
+				val fields = row.split('\t')
+				val source = fields[0]
+				for (chinese in listOf(true, false)) {
+					val expected = fields[if (chinese) 1 else 2]
+					val locale = if (chinese) "zh-CN" else "en-US"
+					for (threshold in listOf(2, 4, 9, 17)) {
+						assertEquals(
+							"input=$source locale=$locale threshold=$threshold",
+							expected,
+							TextFormats.normalize(source, chinese, threshold),
+						)
+					}
+				}
+			}
 		}
 	}
 
@@ -19,10 +33,19 @@ class RuleParityTest {
 				val fields = row.split('\t')
 				fun decode(index: Int) = String(Base64.getDecoder().decode(fields[index]), Charsets.UTF_8)
 				val source = decode(1)
+				val threshold = fields[0].toInt()
 				for (chinese in listOf(true, false)) {
 					val expected = decode(if (chinese) 2 else 3)
-					val actual = TextFormats.normalize(source, chinese, fields[0].toInt(), mapOf("$" to "USD", "¥" to "CNY", "￥" to "CNY", "£" to "GBP"))
-					if (expected != actual) failures.add("$source [zh=$chinese threshold=" + fields[0] + "]: expected <$expected>, actual <$actual>")
+					val locale = if (chinese) "zh-CN" else "en-US"
+					val actual = TextFormats.normalize(
+						source,
+						chinese,
+						threshold,
+						mapOf("$" to "USD", "¥" to "CNY", "￥" to "CNY", "£" to "GBP"),
+					)
+					if (expected != actual) {
+						failures.add("input=$source locale=$locale threshold=$threshold: expected <$expected>, actual <$actual>")
+					}
 				}
 			}
 		}

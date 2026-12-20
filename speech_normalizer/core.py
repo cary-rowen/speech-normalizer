@@ -116,7 +116,12 @@ def scan(
 	enabled_rules: Collection[Rule] | None = None,
 	preserve_unicode_numbers: bool = False,
 ) -> Iterator[Span]:
-	"""Yield ordered source spans; preserve whitespace gaps and spans whose value is None."""
+	"""Yield nonoverlapping source spans with exclusive ends, measured in Unicode code points.
+
+	Copy gaps and spans with ``value=None`` unchanged; rejected candidates must not be rescanned.
+	``preserve_unicode_numbers=True`` uses the conservative Kotlin-compatible recognition policy.
+	Rule selection is validated when the iterator is consumed.
+	"""
 	if enabled_rules is not None:
 		if isinstance(enabled_rules, str):
 			raise TypeError("enabled_rules must be a collection of rule names, not a string")
@@ -339,7 +344,14 @@ def normalize(
 	enabled_rules: Collection[Rule] | None = None,
 	preserve_unicode_numbers: bool = False,
 ) -> str:
-	"""Normalize one language, preserving unrecognized text and source punctuation."""
+	"""Read recognized expressions in one language, preserving rejected text and punctuation.
+
+	``currencies`` resolves ambiguous symbols independently of the output locale.
+	``spell_from`` counts ordinary integer digits; fractions and version components always spell.
+	Set both preservation flags to True for Kotlin's policy: keep short ordinary integers and
+	unsupported Unicode numeric forms, while retaining explicit money/date/time readings.
+	See docs/integration.md for rule selection and caller annotation precedence.
+	"""
 	language = language_for(locale)
 	parts: list[str] = []
 	cursor = 0

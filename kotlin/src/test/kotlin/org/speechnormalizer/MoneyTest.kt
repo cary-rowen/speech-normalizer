@@ -20,7 +20,11 @@ class MoneyTest {
 						result.append(if (Money.parse(raw, currencies) != null) match.render(chinese) else raw)
 						cursor = match.end
 					}
-					assertEquals(text, fields[if (chinese) 1 else 2], result.append(text, cursor, text.length).toString())
+					assertEquals(
+						"input=$text locale=${if (chinese) "zh-CN" else "en-US"}",
+						fields[if (chinese) 1 else 2],
+						result.append(text, cursor, text.length).toString(),
+					)
 				}
 			}
 		}

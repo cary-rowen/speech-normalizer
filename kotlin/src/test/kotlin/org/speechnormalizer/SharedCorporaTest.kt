@@ -1,0 +1,110 @@
+package org.speechnormalizer
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SharedCorporaTest {
+	@Test fun unicodeMoneyRetainsExplicitSemantics() {
+		javaClass.getResourceAsStream("/kotlin-money-widths.tsv")!!.bufferedReader().useLines { rows ->
+			for (row in rows) {
+				val (text, ascii) = row.split('\t')
+				for (chinese in listOf(true, false)) for (threshold in listOf(2, 4, 9)) {
+					val locale = if (chinese) "zh-CN" else "en-US"
+					val spoken = renderMatches(ascii, chinese, threshold)
+					assertTrue("input=$text locale=$locale threshold=$threshold", spoken != ascii)
+					assertEquals(
+						"input=$text locale=$locale threshold=$threshold",
+						spoken,
+						renderMatches(text, chinese, threshold),
+					)
+				}
+			}
+		}
+	}
+
+	@Test fun punctuationSeparatesValidReadingsFromUnicodeFallback() {
+		javaClass.getResourceAsStream("/kotlin-readings.tsv")!!.bufferedReader().useLines { rows ->
+			for (row in rows) {
+				val fields = row.split('\t')
+				// Plain integer spelling belongs to the consumer.
+				if (fields[1] == "1234..５") continue
+				for (chinese in listOf(true, false)) {
+					val locale = if (chinese) "zh-CN" else "en-US"
+					assertEquals(
+						"input=${fields[1]} locale=$locale threshold=${fields[0]}",
+						fields[if (chinese) 2 else 3],
+						renderMatches(fields[1], chinese, fields[0].toInt()),
+					)
+				}
+			}
+		}
+	}
+
+	@Test fun sharedVersionCorpus() {
+		javaClass.getResourceAsStream("/versions.tsv")!!.bufferedReader().useLines { rows ->
+			for (row in rows) {
+				val fields = row.split('\t')
+				for (chinese in listOf(true, false)) {
+					val locale = if (chinese) "zh-CN" else "en-US"
+					val expected = fields[if (chinese) 1 else 2]
+					val actual = renderMatches(fields[0], chinese)
+					assertEquals("input=${fields[0]} locale=$locale", expected, actual)
+				}
+			}
+		}
+	}
+
+	@Test fun sharedDecimalThresholds() {
+		javaClass.getResourceAsStream("/decimals.tsv")!!.bufferedReader().useLines { rows ->
+			for (row in rows) {
+				val fields = row.split('\t')
+				for (chinese in listOf(true, false)) {
+					val locale = if (chinese) "zh-CN" else "en-US"
+					val expected = fields[if (chinese) 2 else 3]
+					val actual = renderMatches(fields[0], chinese, fields[1].toInt())
+					assertEquals("input=${fields[0]} locale=$locale threshold=${fields[1]}", expected, actual)
+				}
+			}
+		}
+		for (text in listOf("file164.50KB/s", "164.50KB/s/path", "164.50KB/s.txt", "164.50kbpsExtra",
+			"/tmp/164.50KB/s", "https://example.org/164.50KB/s", "164.50KB@example.org")) {
+			assertEquals(text, renderMatches(text, false, 2))
+		}
+	}
+
+	@Test fun invalidClocksStayWhole() {
+		javaClass.getResourceAsStream("/invalid-clocks.txt")!!.bufferedReader().useLines { cases ->
+			for (case in cases) for ((prefix, suffix) in listOf("" to "", "（" to "）", "时间 " to "。", "clock " to ";")) {
+				val text = prefix + case + suffix
+				for (chinese in listOf(true, false)) for (threshold in listOf(2, 9)) {
+					val locale = if (chinese) "zh-CN" else "en-US"
+					assertEquals(
+						"input=$text locale=$locale threshold=$threshold",
+						text,
+						renderMatches(text, chinese, threshold),
+					)
+				}
+			}
+		}
+	}
+
+	@Test fun ambiguousFormatsFallBack() {
+		javaClass.getResourceAsStream("/fallback.tsv")!!.bufferedReader().useLines { cases ->
+			for (row in cases) {
+				val (threshold, source) = row.split('\t')
+				for ((prefix, suffix) in listOf("" to "", "引用（" to "）", "Text: " to ";")) {
+					val text = prefix + source + suffix
+					for (chinese in listOf(true, false)) {
+						val locale = if (chinese) "zh-CN" else "en-US"
+						assertEquals(
+							"input=$text locale=$locale threshold=$threshold",
+							text,
+							renderMatches(text, chinese, threshold.toInt()),
+						)
+					}
+				}
+			}
+		}
+	}
+}
