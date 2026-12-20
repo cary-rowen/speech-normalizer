@@ -1,10 +1,31 @@
 from time import perf_counter
 import unittest
 
-from speech_normalizer import normalize
+from speech_normalizer import normalize, scan
 
 
 class PerformanceTests(unittest.TestCase):
+	def test_plain_chunks_preserve_following_candidates(self):
+		cases = (
+			("$12.50", "十二美元五十美分"),
+			("1.2.3", "一 点 二 点 三"),
+			("12:99", "12:99"),
+			("2026-03-04", "二 零 二 六年三月四日"),
+			("https://example.com/v1", "https://example.com/v1"),
+		)
+		for size in (254, 255, 256, 257, 511, 512, 4000):
+			prefix = "文" * size + " "
+			for source, spoken in cases:
+				with self.subTest(size=size, source=source):
+					text = prefix + source
+					self.assertEqual(prefix + spoken, normalize(text, "zh-CN", currencies={"$": "USD"}))
+					spans = list(scan(text, currencies={"$": "USD"}))
+					self.assertEqual((len(prefix), len(text)), (spans[-1].start, spans[-1].end))
+					self.assertTrue(all(left.end <= right.start for left, right in zip(spans, spans[1:])))
+					self.assertTrue(
+						all(not text[left.end : right.start].strip() for left, right in zip(spans, spans[1:]))
+					)
+
 	def test_quantity_and_money_operator_spaces_stay_linear(self):
 		start = perf_counter()
 		space = " " * 16000

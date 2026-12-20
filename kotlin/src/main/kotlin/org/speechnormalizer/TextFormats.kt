@@ -8,28 +8,32 @@ import java.util.regex.Pattern
 
 /** Automatic Mandarin/English readings with conservative fallback and UTF-16 source ranges. */
 object TextFormats {
-	private val tokens = Pattern.compile(TextGrammar.tokens)
-	private val numberPattern = Regex(TextGrammar.number)
-	private val versionContext = Regex(TextGrammar.versionContext)
-	private val durationContext = Regex(TextGrammar.durationContext)
-	private val ratioContext = Regex(TextGrammar.ratioContext)
-	private val clockPattern = Regex(TextGrammar.time)
-	private val scaleSuffix = Pattern.compile(TextGrammar.scaleSuffix)
-	private val semanticTail = Pattern.compile(TextGrammar.semanticTail)
-	private val versionTail = Pattern.compile(TextGrammar.versionTail)
-	private val quantityTail = Pattern.compile(TextGrammar.quantityTail)
-	private val slashNumeric = Pattern.compile(TextGrammar.slashNumeric)
-	private val moneyTail = Pattern.compile(MoneyGrammar.invalidTail)
-	private val meridiemTail = Pattern.compile(TextGrammar.meridiemTail)
-	private val dataUnit = Pattern.compile(TextGrammar.dataUnit)
+	private val tokens by lazy { Pattern.compile(TextGrammar.tokens) }
+	private val numberPattern by lazy { Regex(TextGrammar.number) }
+	private val versionContext by lazy { Regex(TextGrammar.versionContext) }
+	private val durationContext by lazy { Regex(TextGrammar.durationContext) }
+	private val ratioContext by lazy { Regex(TextGrammar.ratioContext) }
+	private val clockPattern by lazy { Regex(TextGrammar.time) }
+	private val dateSeparators by lazy { Regex("[-/年月日号號]") }
+	private val clockSeparators by lazy { Regex("[点點时時分秒]") }
+	private val ratioPattern by lazy { Regex("[0-9]+[ \\t]*:[ \\t]*[0-9]+") }
+	private val scaleSuffix by lazy { Pattern.compile(TextGrammar.scaleSuffix) }
+	private val semanticTail by lazy { Pattern.compile(TextGrammar.semanticTail) }
+	private val versionTail by lazy { Pattern.compile(TextGrammar.versionTail) }
+	private val quantityTail by lazy { Pattern.compile(TextGrammar.quantityTail) }
+	private val slashNumeric by lazy { Pattern.compile(TextGrammar.slashNumeric) }
+	private val moneyTail by lazy { Pattern.compile(MoneyGrammar.invalidTail) }
+	private val meridiemTail by lazy { Pattern.compile(TextGrammar.meridiemTail) }
+	private val dataUnit by lazy { Pattern.compile(TextGrammar.dataUnit) }
 	private val words = arrayOf(NumberWords(true), NumberWords(false))
 	private const val tokenPunctuation = "+-＋－−–—./\\$¥￥€£@[]:_"
 
 	private fun asciiLetter(cp: Int) = cp in 65..90 || cp in 97..122
-	private fun word(cp: Int) = Character.isLetterOrDigit(cp) || Character.getType(cp) in listOf(
-		Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt())
+	private fun word(cp: Int) = Character.isLetterOrDigit(cp) || Character.getType(cp).let {
+		it == Character.LETTER_NUMBER.toInt() || it == Character.OTHER_NUMBER.toInt()
+	}
 	private fun horizontal(cp: Int) = (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) &&
-		cp !in listOf(10, 11, 12, 13, 28, 29, 30, 133, 0x2028, 0x2029)
+		cp !in 10..13 && cp !in 28..30 && cp != 133 && cp != 0x2028 && cp != 0x2029
 	private fun context(text: String, end: Int): String {
 		var start = end
 		repeat(24) { if (start > 0) start -= Character.charCount(text.codePointBefore(start)) }
@@ -264,7 +268,7 @@ object TextFormats {
 			return DateTimeValue(date, time)
 		}
 		if (kind in listOf("time", "duration", "timerange", "ratio")) {
-			if (ratioContext.containsMatchIn(preceding) && Regex("[0-9]+[ \\t]*:[ \\t]*[0-9]+").matches(raw)) {
+			if (ratioContext.containsMatchIn(preceding) && ratioPattern.matches(raw)) {
 				val parts = raw.split(':').map { it.trim() }
 				if (parts.any { it.length > 4300 }) return null
 				return RatioValue(parts[0].trimStart('0').ifEmpty { "0" }, parts[1].trimStart('0').ifEmpty { "0" })
@@ -286,7 +290,7 @@ object TextFormats {
 		if (versionContext.containsMatchIn(preceding)) return null
 		val labeled = raw.any { it in "年月" }
 		if (!labeled && raw.filter { it in "-/" }.toSet().size != 1) return null
-		var parts = raw.trimEnd('年', '月', '日', '号', '號').split(Regex("[-/年月日号號]"))
+		var parts = raw.trimEnd('年', '月', '日', '号', '號').split(dateSeparators)
 		if (parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
 		if (labeled) {
 			if (parts.size !in 2..3 || parts.takeLast(2).any { it.length > 2 }) return null
@@ -319,7 +323,7 @@ object TextFormats {
 		if (raw.any { it in "点點时時" }) {
 			if (':' in raw) return null
 			duration = duration && raw.none { it in "点點" }
-			var parts = raw.trimEnd('分', '秒').split(Regex("[点點时時分秒]"))
+			var parts = raw.trimEnd('分', '秒').split(clockSeparators)
 			if (parts.size !in 2..3) return null
 			if (duration && parts.size == 2) parts = parts + "00"
 			raw = parts.joinToString(":") { it.substringBefore('.').padStart(2, '0') + if ('.' in it) "." + it.substringAfter('.') else "" }
