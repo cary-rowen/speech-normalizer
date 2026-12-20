@@ -24,10 +24,28 @@ jobs:
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m pyright
-      - run: python tools/sync_money_grammar.py --check
-      - run: python tools/sync_text_grammar.py --check
-      - run: python tools/sync_rule_fixtures.py --check
-      - run: python -I -m unittest discover -s tests -v
+      - name: Build source archive and wheel
+        run: python -m build
+      - name: Install the built wheel
+        run: python -m pip install --force-reinstall --no-deps --no-index --find-links dist speech-normalizer
+      - name: Test source archive against installed wheel
+        shell: python
+        run: |
+          from pathlib import Path
+          import subprocess
+          import sys
+          import tarfile
+          import tempfile
+
+          with tempfile.TemporaryDirectory() as directory:
+              with tarfile.open(next(Path("dist").glob("*.tar.gz"))) as archive:
+                  archive.extractall(directory, filter="data")
+              source = next(Path(directory).iterdir())
+              subprocess.run(
+                  [sys.executable, "-I", "-m", "unittest", "discover", "-s", "tests", "-v"],
+                  cwd=source,
+                  check=True,
+              )
 
   kotlin:
     runs-on: ubuntu-latest

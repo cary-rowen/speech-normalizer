@@ -22,16 +22,17 @@ class RuleParityTests(unittest.TestCase):
 			source, *expected = row.split("\t")
 			for locale, spoken in zip(("zh-CN", "en-US"), expected):
 				for threshold in (2, 4, 9, 17):
-					self.assertEqual(
-						normalize(
-							source,
-							locale,
-							spell_from=threshold,
-							preserve_integers=True,
-							preserve_unicode_numbers=True,
-						),
-						spoken,
-					)
+					with self.subTest(source=source, locale=locale, threshold=threshold):
+						self.assertEqual(
+							normalize(
+								source,
+								locale,
+								spell_from=threshold,
+								preserve_integers=True,
+								preserve_unicode_numbers=True,
+							),
+							spoken,
+						)
 		self.assertEqual(read(Temperature("-3.5", "℃"), "yue"), "零下三 點 五攝氏度")
 		self.assertEqual(normalize("25℃", "zh-CN", enabled_rules={"number"}), "25℃")
 		with self.assertRaises(ValueError):
@@ -43,14 +44,15 @@ class RuleParityTests(unittest.TestCase):
 			threshold, *encoded = row.split("\t")
 			source, *expected = [base64.b64decode(value).decode("utf-8") for value in encoded]
 			for locale, spoken in zip(("zh-CN", "en-US"), expected):
-				self.assertEqual(
-					normalize(
-						source,
-						locale,
-						currencies={"$": "USD", "¥": "CNY", "￥": "CNY", "£": "GBP"},
-						spell_from=int(threshold),
-						preserve_integers=True,
-						preserve_unicode_numbers=True,
-					),
-					spoken,
-				)
+				with self.subTest(source=source, locale=locale, threshold=threshold):
+					self.assertEqual(
+						normalize(
+							source,
+							locale,
+							currencies={"$": "USD", "¥": "CNY", "￥": "CNY", "£": "GBP"},
+							spell_from=int(threshold),
+							preserve_integers=True,
+							preserve_unicode_numbers=True,
+						),
+						spoken,
+					)

@@ -1,0 +1,161 @@
+# Integration and API
+
+## Python installation
+
+Install from a checkout with `python -m pip install .`, or use the Git URL in the [quick start](../README.md#python). Pin a full commit hash after `.git@` for reproducible Git dependencies. Keep the same revision for Python and Kotlin when an application ships both.
+
+Import public functions and value types from `speech_normalizer`. The internal recognition and parsing modules supply the implementation and generated Kotlin grammar.
+
+## Python text operations
+
+```python
+normalize(text, locale, *, currencies=None, spell_from=17,
+          preserve_integers=False, enabled_rules=None,
+          preserve_unicode_numbers=False) -> str
+
+scan(text, *, currencies=None, enabled_rules=None,
+     preserve_unicode_numbers=False) -> Iterator[Span]
+
+read(value, locale, *, spell_from=17, preserve_integers=False) -> str
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `locale` | An exact supported tag from the table below. It selects output wording, not the input date convention or currency. |
+| `currencies` | A symbol-to-code mapping, such as `{"$": "USD", "¥": "CNY"}`. Explicit compatible currency labels take precedence. An unresolved symbol leaves the amount unchanged. |
+| `spell_from` | Integer digit count at which ordinary numbers spell their digits. Commas and signs do not count. Defaults to 17; fractional and version digits always spell, while money/date/time wording is independent. |
+| `preserve_integers` | Leave ordinary integers below the threshold unchanged, including leading zeros. With the default `False`, read them as numbers and spell leading-zero forms. |
+| `preserve_unicode_numbers` | Preserve unsupported Unicode and mixed-width numeric forms. Explicitly supported Unicode money still normalizes. Set `True` to match Kotlin's policy. |
+| `enabled_rules` | `None` for all rules; a collection for selected rules; an empty collection to keep all text. Python only. |
+
+| Language | Accepted tags |
+| --- | --- |
+| Mandarin | `zh-CN`, `zh_CN`, `zh`, `zh-Hans` |
+| Cantonese | `yue-Hant-HK`, `yue`, `zh-HK`, `zh_HK` |
+| US English | `en-US`, `en_US`, `en` |
+
+Unsupported locale tags and unknown rule names raise `ValueError`. A single string passed as `enabled_rules` raises `TypeError`; use a collection. Invalid explicit values are rejected at construction or when read. Rejected text candidates stay unchanged. Validation in `scan` runs when its iterator is consumed.
+
+### Select rules
+
+Available names: `number`, `version`, `money`, `date`, `time`, `duration`, `datetime`, `percent`, `temperature`, `ratio`, `time_range`, `progress`. `Rule` is the exported type for these names; `ALL_RULES` is their frozen set.
+
+```pycon
+>>> from speech_normalizer import ALL_RULES, normalize
+>>> normalize("USD 12.05; 42", "en-US", enabled_rules=ALL_RULES - {"number"})
+'twelve US dollars five cents; 42'
+
+```
+
+A disabled expression remains whole; its digits are not reconsidered under another rule. `datetime` controls the entire date-time. `time_range` and `progress` remain accepted names for compatibility, but automatic recognition currently preserves those ambiguous forms. `read` is independent of rule selection.
+
+### Supply known semantics
+
+Use decimal strings rather than binary floating-point values. Dates use one-based months; time-zone offsets are minutes from UTC.
+
+```pycon
+>>> from speech_normalizer import Date, Duration, Money, Pair, Time, Version, read
+>>> read(Money("12.05", "USD"), "en-US")
+'twelve US dollars five cents'
+>>> read(Date(2026, 3, 4), "zh-CN")
+'二 零 二 六年三月四日'
+>>> read(Duration(minutes=1, seconds="30"), "zh-CN")
+'一分三十秒'
+>>> read(Version(("0", "1", "12")), "en-US")
+'zero dot one dot one two'
+>>> read(Pair(Time(8, 5), Time(9, 30), "to"), "zh-CN")
+'八点零五分至九点三十分'
+
+```
+
+The [value types](../speech_normalizer/values.py) also include `Number`, `DateTime`, `Percent`, `Temperature` and `Ratio`. `Pair` joins time, duration or money values with `"to"` or `"of"`. Supplying a value asserts its meaning; it does not ask the recognizer to infer that meaning from text.
+
+### Keep source ranges
+
+`scan` yields ordered, nonoverlapping `Span(start, end, value)` objects. `start` is inclusive and `end` exclusive. Copy all gaps and every span with `value is None`. Do not rely on a fixed number of spans or on plain text being returned as a single span.
+
+For example, a host can render recognized values while retaining the original ranges:
+
+```pycon
+>>> from speech_normalizer import read, scan, separate_words
+>>> source = "💬 USD 12.05; 08:05"
+>>> output, cursor = [], 0
+>>> for span in scan(source):
+... 	output.append(source[cursor : span.start])
+... 	raw = source[span.start : span.end]
+... 	if span.value is None:
+... 		output.append(raw)
+... 	else:
+... 		left = source[span.start - 1 : span.start] if span.start else ""
+... 		right = source[span.end : span.end + 1]
+... 		output.append(separate_words(read(span.value, "en-US"), left, right))
+... 	cursor = span.end
+>>> output.append(source[cursor:])
+>>> "".join(output)
+'💬 twelve US dollars five cents; 08:05'
+
+```
+
+Python offsets count Unicode code points. If passing them to an API using UTF-16, convert against the original source: `len(source[:offset].encode("utf-16-le")) // 2`. Rendering changes text length; output indices cannot replace source indices.
+
+## Gradle setup
+
+Check out the repository at `vendor/speech-normalizer` in your project. In the root `build.gradle.kts`, supply the Kotlin JVM plugin (merge with existing plugin declarations):
+
+```kotlin
+plugins {
+	id("org.jetbrains.kotlin.jvm") version "2.3.20" apply false
+}
+```
+
+Use the same Kotlin plugin version across the host build. In `settings.gradle.kts`, include the module:
+
+```kotlin
+include(":speech-normalizer")
+project(":speech-normalizer").projectDir = file("vendor/speech-normalizer/kotlin")
+```
+
+The host settings need `gradlePluginPortal()` for plugin resolution and `mavenCentral()` for dependencies. The included module's own settings are used only when building it independently.
+
+In a Kotlin/JVM consuming module's `build.gradle.kts`:
+
+```kotlin
+dependencies {
+	implementation(project(":speech-normalizer"))
+}
+java {
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
+}
+kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+```
+
+In an Android module, put the Java compatibility settings in `android.compileOptions`; keep the dependency and Kotlin target above. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library itself has no Android framework dependency.
+
+### Kotlin operations
+
+`TextFormats.normalize(text, chinese, spellFrom = 17, currencies = emptyMap())` returns a complete string. `chinese = true` selects Mandarin and `false` selects US English. Its policy matches Python with both `preserve_integers=True` and `preserve_unicode_numbers=True`.
+
+For custom routing, `TextFormats.find(text, currencies)` returns ordered `Match` objects with UTF-16 `start`/`end` offsets. It deliberately omits ordinary integers: leave them to the engine or apply the host's digit threshold in the gaps. Use `normalize` if that custom handling is unnecessary.
+
+```kotlin
+val source = "💬 USD 12.05; 08:05"
+val spoken = buildString {
+	var cursor = 0
+	for (match in TextFormats.find(source)) {
+		append(source, cursor, match.start)
+		append(match.render(chinese = false) ?: source.substring(match.start, match.end))
+		cursor = match.end
+	}
+	append(source, cursor, source.length)
+}
+// 💬 twelve US dollars five cents; 08:05
+```
+
+A null reading preserves the entire match, even when `numeric` is true. `numeric = false` identifies protected nonnumeric text such as a URL. `match.chinese` only signals that the matched source contains Han characters; the caller still chooses the rendering language. `render` already separates generated Latin words from neighboring source letters.
+
+### Speech-engine integration
+
+Handle explicit annotations and user dictionary substitutions before automatic normalization. On Android, render supported `TtsSpan` values and honor `LocaleSpan` routing; do not scan that generated speech again. In NVDA, preserve character mode and text already processed by the user's speech settings.
+
+Symbol names and punctuation levels belong to the host's punctuation layer. A TTS engine may omit a raw `#` even though this library preserved it. A successful text comparison does not establish its audible pronunciation.

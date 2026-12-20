@@ -109,7 +109,12 @@ def read_value(value: object, language: _Language, spell_from: int, preserve_int
 
 
 def read(value: Value, locale: str, *, spell_from: int = 17, preserve_integers: bool = False) -> str:
-	"""Read a value, optionally leaving integers below ``spell_from`` to the consuming engine."""
+	"""Read an explicit value without text recognition or automatic rule selection.
+
+	Use decimal strings for numeric amounts. Invalid amounts, currency codes and locales
+	raise ValueError. ``preserve_integers`` only affects ordinary Number values below
+	``spell_from``; it does not override the semantics of money, dates or times.
+	"""
 	return read_value(value, language_for(locale), spell_from, preserve_integers)
 
 
