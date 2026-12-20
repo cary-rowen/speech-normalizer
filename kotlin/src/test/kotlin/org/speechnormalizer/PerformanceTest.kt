@@ -1,7 +1,6 @@
 package org.speechnormalizer
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PerformanceTest {
@@ -28,21 +27,21 @@ class PerformanceTest {
 	@Test(timeout = 10000) fun repeatedUnicodePrefixesUseBoundedContext() {
 		for (size in listOf(4000, 8000, 16000, 32000)) {
 			val source = "😀1.2, ".repeat(size / 7)
-			assertTrue(TextFormats.normalize(source, true).startsWith("😀一 点 二, "))
+			assertEquals("😀一 点 二, ".repeat(size / 7), TextFormats.normalize(source, true))
 		}
 	}
 
 	@Test(timeout = 5000) fun quantityAndMoneyOperatorWhitespaceDoesNotBacktrack() {
 		val space = " ".repeat(16000)
-		for (text in listOf(
-			"10%-" + space + "abc",
-			"10% -" + space + "abc",
-			"25℃+" + space + "x",
-			"50%/" + space + "items",
-			"¥100 +" + space + "abc",
-			"¥100 + -" + space + "abc",
+		for ((text, expected) in listOf(
+			"10%-" + space + "abc" to "百分之十-" + space + "abc",
+			"10% -" + space + "abc" to "百分之十 -" + space + "abc",
+			"25℃+" + space + "x" to "二十五摄氏度+" + space + "x",
+			"50%/" + space + "items" to "百分之五十/" + space + "items",
+			"¥100 +" + space + "abc" to "一百元 +" + space + "abc",
+			"¥100 + -" + space + "abc" to "一百元 + -" + space + "abc",
 		)) {
-			renderMatches(text, true)
+			assertEquals(expected, renderMatches(text, true))
 		}
 	}
 

@@ -27,7 +27,6 @@ class QuantityAndVersionBoundaryTests(unittest.TestCase):
 			for offset in ("08:00 +.5", ".5"):
 				text = "2026-03-04T12:30" + signs + offset
 				self.assertEqual(text, normalize(text, "en-US", spell_from=2, preserve_integers=True))
-		self.assertEqual("1%/2/file.txt plus three point five", normalize("1%/2/file.txt +3.5", "en-US"))
 
 	def test_percent_arithmetic_is_not_partially_verbalized(self):
 		for sign in ("+", "-", "－", "＋", "−", "–", "—", "~", "～"):

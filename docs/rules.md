@@ -56,7 +56,7 @@ English years use cardinal readings. Chinese clocks include `整` at exact hours
 
 URLs, email addresses, paths, address-like forms and identifier boundaries protect their embedded digits. Protection includes `scheme://` addresses with custom schemes. `id12:30`, `08:05Zoom` and `https://example.org/v1.2.3` must not expose independently read numbers.
 
-The caller must preserve gaps and rejected spans, honor explicit annotations, and avoid scanning generated speech again. NVDA may already have replaced punctuation or dictionary entries; Android may receive `TtsSpan` and `LocaleSpan`. Equal rules cannot make different preprocessed inputs identical. Punctuation pronunciation is outside this library.
+Callers must preserve gaps and rejected spans, honor host annotations and avoid rescanning generated speech; see [Speech-engine integration](integration.md#speech-engine-integration). Punctuation pronunciation is outside this library.
 
 ## Sources and policy
 

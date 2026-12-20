@@ -5,6 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SharedCorporaTest {
+	private val currencies = mapOf("¥" to "CNY", "￥" to "CNY", "$" to "USD", "£" to "GBP")
+
 	@Test fun unicodeMoneyRetainsExplicitSemantics() {
 		javaClass.getResourceAsStream("/kotlin-money-widths.tsv")!!.bufferedReader().useLines { rows ->
 			for (row in rows) {
@@ -27,15 +29,37 @@ class SharedCorporaTest {
 		javaClass.getResourceAsStream("/kotlin-readings.tsv")!!.bufferedReader().useLines { rows ->
 			for (row in rows) {
 				val fields = row.split('\t')
-				// Plain integer spelling belongs to the consumer.
-				if (fields[1] == "1234..５") continue
 				for (chinese in listOf(true, false)) {
 					val locale = if (chinese) "zh-CN" else "en-US"
 					assertEquals(
 						"input=${fields[1]} locale=$locale threshold=${fields[0]}",
 						fields[if (chinese) 2 else 3],
-						renderMatches(fields[1], chinese, fields[0].toInt()),
+						TextFormats.normalize(fields[1], chinese, fields[0].toInt(), currencies),
 					)
+				}
+			}
+		}
+	}
+
+	@Test fun integerGapsUseTheSelectedRenderingPolicy() {
+		val source = "1234..５"
+		assertEquals(source, renderMatches(source, true, 4))
+		assertEquals("一 二 三 四..５", TextFormats.normalize(source, true, 4))
+		assertEquals("one two three four..５", TextFormats.normalize(source, false, 4))
+	}
+
+	@Test fun unicodeFallbackStaysWhole() {
+		javaClass.getResourceAsStream("/kotlin-fallback.txt")!!.bufferedReader().useLines { cases ->
+			for (source in cases) {
+				for (chinese in listOf(true, false)) {
+					val locale = if (chinese) "zh-CN" else "en-US"
+					for (threshold in listOf(2, 4, 9, 17)) {
+						assertEquals(
+							"input=$source locale=$locale threshold=$threshold",
+							source,
+							TextFormats.normalize(source, chinese, threshold, currencies),
+						)
+					}
 				}
 			}
 		}

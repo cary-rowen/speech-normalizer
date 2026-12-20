@@ -28,4 +28,4 @@ python tools/build_repository.py --python-dist build/distribution/python --maven
 
 Set `SOURCE_DATE_EPOCH` to the tagged commit's Unix timestamp for repeatable wheel timestamps. Gradle archives omit file timestamps and use reproducible entry ordering. Setuptools source archives still contain build timestamps, and toolchain upgrades may change any artifact. Retry failed publication jobs using the existing tested artifacts; rebuilding an already published version may be rejected by the immutable-file check. `tests/consumers/README.md` explains checks against installed dependencies and can be used with the public repository after deployment.
 
-The source archive includes this documentation, test fixtures, the Kotlin source project and release tooling. Wheel/JAR runtime behavior and host-specific punctuation, annotations, voice routing and playback contracts are unchanged by distribution.
+The source archive includes this documentation, test fixtures, the Kotlin source project and release tooling.

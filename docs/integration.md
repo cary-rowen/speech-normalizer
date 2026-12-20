@@ -167,7 +167,7 @@ java {
 kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 ```
 
-In an Android module, put the Java compatibility settings in `android.compileOptions`; keep the dependency and Kotlin target above. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library itself has no Android framework dependency.
+In an Android module, put the Java compatibility settings in `android.compileOptions`; keep the dependency, Kotlin target and API < 26 `java.time` desugaring note above.
 
 ### Kotlin operations
 
@@ -190,6 +190,8 @@ val spoken = buildString {
 ```
 
 A null reading preserves the entire match, even when `numeric` is true. `numeric = false` identifies protected nonnumeric text such as a URL. `match.chinese` only signals that the matched source contains Han characters; the caller still chooses the rendering language. `render` already separates generated Latin words from neighboring source letters.
+
+`NumberWords` supplies lower-level rendering for callers with known semantics, such as Android `TtsSpan`. It does not recognize text or apply the host's integer threshold. Its `date` month is zero-based (`0..11`) and weekday uses `Calendar` numbering (`1..7`, Sunday first). These helpers retain English cardinal hyphens and compact Chinese decimal wording; use `TextFormats.normalize` or `Match.render` for the shared Python/Kotlin text-normalization contract.
 
 ### Speech-engine integration
 

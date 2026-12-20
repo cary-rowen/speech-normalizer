@@ -29,14 +29,17 @@ class PerformanceTests(unittest.TestCase):
 	def test_quantity_and_money_operator_spaces_stay_linear(self):
 		start = perf_counter()
 		space = " " * 16000
-		for text in (
-			"10%-" + space + "abc",
-			"10% -" + space + "abc",
-			"50%/" + space + "items",
-			"¥100 +" + space + "abc",
-			"¥100 + -" + space + "abc",
+		for text, expected in (
+			("10%-" + space + "abc", "百分之十-" + space + "abc"),
+			("10% -" + space + "abc", "百分之十 -" + space + "abc"),
+			("25℃+" + space + "x", "二十五摄氏度+" + space + "x"),
+			("50%/" + space + "items", "百分之五十/" + space + "items"),
+			("¥100 +" + space + "abc", "一百元 +" + space + "abc"),
+			("¥100 + -" + space + "abc", "一百元 + -" + space + "abc"),
 		):
-			normalize(text, "zh-CN", currencies={"¥": "CNY"}, preserve_integers=True)
+			self.assertEqual(
+				expected, normalize(text, "zh-CN", currencies={"¥": "CNY"}, preserve_integers=True)
+			)
 		self.assertLess(perf_counter() - start, 5)
 
 	def test_monetary_whitespace_does_not_backtrack_between_optional_fields(self):
@@ -51,9 +54,11 @@ class PerformanceTests(unittest.TestCase):
 		self.assertLess(perf_counter() - start, 5)
 
 	def test_path_like_and_spaced_clock_chains_remain_whole(self):
+		start = perf_counter()
 		for fragment in ("a-", "a.", ".-", "1: 1:"):
 			text = fragment * 10000 + ("a" if ":" in fragment else "0")
 			self.assertEqual(normalize(text, "zh-CN", spell_from=2, preserve_integers=True), text)
+		self.assertLess(perf_counter() - start, 5)
 
 
 if __name__ == "__main__":

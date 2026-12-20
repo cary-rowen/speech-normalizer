@@ -29,6 +29,31 @@ class EngineFallbackTests(unittest.TestCase):
 							text,
 						)
 
+	def test_shared_unicode_fallback_corpus(self):
+		rows = (
+			Path(__file__)
+			.with_name("shared")
+			.joinpath("kotlin-fallback.txt")
+			.read_text(encoding="utf-8")
+			.splitlines()
+		)
+		currencies = {"¥": "CNY", "￥": "CNY", "$": "USD", "£": "GBP"}
+		for source in rows:
+			for locale in ("zh-CN", "en-US"):
+				for threshold in (2, 4, 9, 17):
+					with self.subTest(source=source, locale=locale, threshold=threshold):
+						self.assertEqual(
+							normalize(
+								source,
+								locale,
+								currencies=currencies,
+								spell_from=threshold,
+								preserve_integers=True,
+								preserve_unicode_numbers=True,
+							),
+							source,
+						)
+
 	def test_threshold_preserves_all_short_integers_and_spells_long_ones(self):
 		for locale, words in (
 			("zh-CN", tuple("零一二三四五六七八九")),
