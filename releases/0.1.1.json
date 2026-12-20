@@ -1,0 +1,28 @@
+{
+  "revision": "50fff928ebdb7cb0b4122f4e026642a9868fb4c5",
+  "sha256": {
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1-sources.jar": "9916f1643d983733c926c0c8abcdf9c8b19a43837f4bae49da3b52dfba45b90c",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1-sources.jar.md5": "5dbcbfe874be5ea67416f34ed3f182525774249828a2dbb7d140b56fdf79ee4a",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1-sources.jar.sha1": "cdcb0e29566196c968af418afb900792a0df2309d6509aa3f650ed8e175e7f29",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1-sources.jar.sha256": "bd910bd1f7698dd3005fd1e9bdaa6b5b8b604747c0553d97277bf28baedff6b6",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1-sources.jar.sha512": "2a5d246faaefa72edb3e19cc8a4c49ecc49ac54626d64b5210302be94e0752c5",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.jar": "034c682b36c5064e4a0c3b443791c1be8a6da2dfb5271a4f5f92436cbd0c2217",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.jar.md5": "149f539f866472695948efc4c3dbe1644c0586488c65133aff7526ca75983b29",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.jar.sha1": "8d71d7edd54a4e7f694c672729e33cb88b50db677a5c94f456c85de94c046b3d",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.jar.sha256": "2711735d041e90986f44ad9db2e00589dc0ee3b5c225e33ca0b612be7bd00ce5",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.jar.sha512": "93e3214dec1bfa82c6decbdbfb04b5363b49c22d0ef5f97382645e843208e46c",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.module": "8c8dd4e91accfca1b13a7312973def80f1cd913f35b18127060e6b5476127f5b",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.module.md5": "2dbc6772706c77194ecb6dbe35c76f6eae79d2021fb6fd2ae14c326adb19fb66",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.module.sha1": "d92d5319cde73be5e0431b3c10bebe481c1cd138bba65df8110d6e94b6268d44",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.module.sha256": "28be5dd277945438a3ae6c38f59b95613ddb19c523003d02d81009815214206e",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.module.sha512": "4be73bd7ddd68903c182a0645a80f771d4b1df01bcd313368a21ec359400f96e",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.pom": "cc6d4a09fade0a4c80cb62a6ec64b9c5f4784ff511deadc7b9c47febcffda330",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.pom.md5": "9d1cfa67144d59b3981db7e5e3266a618e8a42c2a3afe0412b587f002d65d56f",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.pom.sha1": "308d304387555d4fca7d18151f2d7d37df44ee12b3535ed522ec19c5f32dd9d5",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.pom.sha256": "ec4db2e627a6fd9269601bb3314052dc62dcea90278df5ea8b3a14b10257b5d9",
+    "maven/io/github/cary-rowen/speech-normalizer/0.1.1/speech-normalizer-0.1.1.pom.sha512": "9342a53c3c3cbfed410969c9b603877ef741484ac1aa0e113c2198a9f36eae11",
+    "packages/0.1.1/speech_normalizer-0.1.1-py3-none-any.whl": "d88c608099e3ff73cf8c56d4a3666e319085aec4b8930c3d68676a8df4103c56",
+    "packages/0.1.1/speech_normalizer-0.1.1.tar.gz": "26edb7441d3f4605952205a7e50f671dc53421a8c7c23f9c64ffd0218d80ef49"
+  },
+  "version": "0.1.1"
+}
