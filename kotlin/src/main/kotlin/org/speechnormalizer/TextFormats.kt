@@ -14,6 +14,9 @@ object TextFormats {
 	private val durationContext by lazy { Regex(TextGrammar.durationContext) }
 	private val ratioContext by lazy { Regex(TextGrammar.ratioContext) }
 	private val clockPattern by lazy { Regex(TextGrammar.time) }
+	private val dateSeparators by lazy { Regex("[-/年月日号號]") }
+	private val clockSeparators by lazy { Regex("[点點时時分秒]") }
+	private val ratioPattern by lazy { Regex("[0-9]+[ \\t]*:[ \\t]*[0-9]+") }
 	private val scaleSuffix by lazy { Pattern.compile(TextGrammar.scaleSuffix) }
 	private val semanticTail by lazy { Pattern.compile(TextGrammar.semanticTail) }
 	private val versionTail by lazy { Pattern.compile(TextGrammar.versionTail) }
@@ -248,7 +251,7 @@ object TextFormats {
 			return DateTimeValue(date, time)
 		}
 		if (kind in listOf("time", "duration", "timerange", "ratio")) {
-			if (ratioContext.containsMatchIn(preceding) && Regex("[0-9]+[ \\t]*:[ \\t]*[0-9]+").matches(raw)) {
+			if (ratioContext.containsMatchIn(preceding) && ratioPattern.matches(raw)) {
 				val parts = raw.split(':').map { it.trim() }
 				if (parts.any { it.length > 4300 }) return null
 				return RatioValue(parts[0].trimStart('0').ifEmpty { "0" }, parts[1].trimStart('0').ifEmpty { "0" })
@@ -270,7 +273,7 @@ object TextFormats {
 		if (versionContext.containsMatchIn(preceding)) return null
 		val labeled = raw.any { it in "年月" }
 		if (!labeled && raw.filter { it in "-/" }.toSet().size != 1) return null
-		var parts = raw.trimEnd('年', '月', '日', '号', '號').split(Regex("[-/年月日号號]"))
+		var parts = raw.trimEnd('年', '月', '日', '号', '號').split(dateSeparators)
 		if (parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
 		if (labeled) {
 			if (parts.size !in 2..3 || parts.takeLast(2).any { it.length > 2 }) return null
@@ -303,7 +306,7 @@ object TextFormats {
 		if (raw.any { it in "点點时時" }) {
 			if (':' in raw) return null
 			duration = duration && raw.none { it in "点點" }
-			var parts = raw.trimEnd('分', '秒').split(Regex("[点點时時分秒]"))
+			var parts = raw.trimEnd('分', '秒').split(clockSeparators)
 			if (parts.size !in 2..3) return null
 			if (duration && parts.size == 2) parts = parts + "00"
 			raw = parts.joinToString(":") { it.substringBefore('.').padStart(2, '0') + if ('.' in it) "." + it.substringAfter('.') else "" }
