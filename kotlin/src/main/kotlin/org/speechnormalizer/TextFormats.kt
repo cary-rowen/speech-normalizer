@@ -8,28 +8,28 @@ import java.util.regex.Pattern
 
 /** Automatic Mandarin/English readings with conservative fallback and UTF-16 source ranges. */
 object TextFormats {
-	private val tokens = Pattern.compile(TextGrammar.tokens)
-	private val numberPattern = Regex(TextGrammar.number)
-	private val versionContext = Regex(TextGrammar.versionContext)
-	private val durationContext = Regex(TextGrammar.durationContext)
-	private val ratioContext = Regex(TextGrammar.ratioContext)
-	private val clockPattern = Regex(TextGrammar.time)
-	private val scaleSuffix = Pattern.compile(TextGrammar.scaleSuffix)
-	private val semanticTail = Pattern.compile(TextGrammar.semanticTail)
-	private val versionTail = Pattern.compile(TextGrammar.versionTail)
-	private val quantityTail = Pattern.compile(TextGrammar.quantityTail)
-	private val slashNumeric = Pattern.compile(TextGrammar.slashNumeric)
-	private val moneyTail = Pattern.compile(MoneyGrammar.invalidTail)
-	private val meridiemTail = Pattern.compile(TextGrammar.meridiemTail)
-	private val dataUnit = Pattern.compile(TextGrammar.dataUnit)
+	private val tokens by lazy { Pattern.compile(TextGrammar.tokens) }
+	private val numberPattern by lazy { Regex(TextGrammar.number) }
+	private val versionContext by lazy { Regex(TextGrammar.versionContext) }
+	private val durationContext by lazy { Regex(TextGrammar.durationContext) }
+	private val ratioContext by lazy { Regex(TextGrammar.ratioContext) }
+	private val clockPattern by lazy { Regex(TextGrammar.time) }
+	private val scaleSuffix by lazy { Pattern.compile(TextGrammar.scaleSuffix) }
+	private val semanticTail by lazy { Pattern.compile(TextGrammar.semanticTail) }
+	private val versionTail by lazy { Pattern.compile(TextGrammar.versionTail) }
+	private val quantityTail by lazy { Pattern.compile(TextGrammar.quantityTail) }
+	private val slashNumeric by lazy { Pattern.compile(TextGrammar.slashNumeric) }
+	private val moneyTail by lazy { Pattern.compile(MoneyGrammar.invalidTail) }
+	private val meridiemTail by lazy { Pattern.compile(TextGrammar.meridiemTail) }
+	private val dataUnit by lazy { Pattern.compile(TextGrammar.dataUnit) }
 	private val words = arrayOf(NumberWords(true), NumberWords(false))
-	private const val tokenPunctuation = "+-＋－−–—./\\$¥￥€£@[]:_"
 
 	private fun asciiLetter(cp: Int) = cp in 65..90 || cp in 97..122
-	private fun word(cp: Int) = Character.isLetterOrDigit(cp) || Character.getType(cp) in listOf(
-		Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt())
+	private fun word(cp: Int) = Character.isLetterOrDigit(cp) || Character.getType(cp).let {
+		it == Character.LETTER_NUMBER.toInt() || it == Character.OTHER_NUMBER.toInt()
+	}
 	private fun horizontal(cp: Int) = (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) &&
-		cp !in listOf(10, 11, 12, 13, 28, 29, 30, 133, 0x2028, 0x2029)
+		cp !in 10..13 && cp !in 28..30 && cp != 133 && cp != 0x2028 && cp != 0x2029
 	private fun context(text: String, end: Int): String {
 		var start = end
 		repeat(24) { if (start > 0) start -= Character.charCount(text.codePointBefore(start)) }
@@ -38,8 +38,6 @@ object TextFormats {
 	private fun before(text: String, start: Int) = if (start == 0) -1 else text.codePointBefore(start)
 	private fun after(text: String, end: Int) = if (end == text.length) -1 else text.codePointAt(end)
 	private fun contains(chars: String, cp: Int) = cp >= 0 && cp <= 0xffff && cp.toChar() in chars
-	private fun tokenCandidate(cp: Int) = Character.isLetterOrDigit(cp) ||
-		(cp in 0..0xffff && cp.toChar() in tokenPunctuation) || cp == 0xff0e
 	private fun dottedVersionBefore(text: String, end: Int): Boolean {
 		var pos = end
 		while (pos > 0 && horizontal(text.codePointBefore(pos))) pos -= Character.charCount(text.codePointBefore(pos))
@@ -143,25 +141,14 @@ object TextFormats {
 		}
 		val result = ArrayList<Match>()
 		val matcher = tokens.matcher(text)
-		fun nextCandidate(from: Int): Int {
-			var offset = from
-			while (offset < text.length) {
-				val cp = text.codePointAt(offset)
-				if (tokenCandidate(cp)) return offset
-				offset += Character.charCount(cp)
-			}
-			return text.length
-		}
 		var quantityProtectedUntil = 0
 		var versionProtectedUntil = 0
-		var search = nextCandidate(0)
-		while (search < text.length && matcher.find(search)) {
+		while (matcher.find()) {
 			val start = matcher.start()
 			val end = matcher.end()
 			// Named-group lookup crosses JNI on Android; generated indices preserve the same capture layout.
 			val kind = TextGrammar.groups.first { matcher.start(it.second) >= 0 }.first.let { if (it == "unicodenumber") "number" else it }
 			if (kind == "space" || kind == "newline" || kind == "plain") {
-				search = nextCandidate(matcher.end())
 				continue
 			}
 			val raw = matcher.group()
@@ -173,7 +160,6 @@ object TextFormats {
 					}
 				}
 				result.add(Match(start, end, false, null, numeric = false))
-				search = nextCandidate(end)
 				continue
 			}
 			val inQuantityChain = start < quantityProtectedUntil
@@ -234,11 +220,9 @@ object TextFormats {
 			if (kind != "money" && (raw.codePoints().anyMatch { Character.isDigit(it) && it !in 48..57 } || raw.any { it in "．，／－＋−–—" })) value = null
 			// Ordinary integers remain the host's digit-threshold fallback.
 			if (!includeIntegers && value is NumberValue && '.' !in value.raw) {
-				search = nextCandidate(end)
 				continue
 			}
 			result.add(Match(start, end, raw.any { it in '\u3400'..'\u9fff' }, value, text.getOrNull(start - 1), text.getOrNull(end)))
-			search = nextCandidate(end)
 		}
 		return result
 	}

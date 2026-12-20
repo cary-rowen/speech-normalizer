@@ -5,6 +5,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PerformanceTest {
+	@Test(timeout = 5000) fun plainChunksPreserveFollowingCandidates() {
+		val cases = listOf(
+			"$12.50" to "十二美元五十美分",
+			"1.2.3" to "一 点 二 点 三",
+			"12:99" to "12:99",
+			"2026-03-04" to "二 零 二 六年三月四日",
+			"https://example.com/v1" to "https://example.com/v1",
+		)
+		for (size in listOf(254, 255, 256, 257, 511, 512, 4000)) {
+			val prefix = "文".repeat(size) + " "
+			for ((source, spoken) in cases) {
+				val text = prefix + source
+				assertEquals("size=$size source=$source", prefix + spoken, renderMatches(text, true))
+				val match = TextFormats.find(text).last()
+				assertEquals(prefix.length, match.start)
+				assertEquals(text.length, match.end)
+			}
+		}
+	}
+
 	@Test(timeout = 10000) fun repeatedUnicodePrefixesUseBoundedContext() {
 		for (size in listOf(4000, 8000, 16000, 32000)) {
 			val source = "😀1.2, ".repeat(size / 7)
