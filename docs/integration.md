@@ -2,7 +2,21 @@
 
 ## Python installation
 
-Install from a checkout with `python -m pip install .`, or use the Git URL in the [quick start](../README.md#python). Pin a full commit hash after `.git@` for reproducible Git dependencies. Keep the same revision for Python and Kotlin when an application ships both.
+Install a pinned wheel from the public index:
+
+```sh
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.1
+```
+
+For a requirements file that also uses PyPI dependencies, use a direct wheel URL without changing its package index:
+
+```text
+speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.1/speech_normalizer-0.1.1-py3-none-any.whl
+```
+
+No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.1.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
+
+Source installations remain supported: `python -m pip install .`, or a Git dependency pinned to a full commit hash.
 
 Import public functions and value types from `speech_normalizer`. The internal recognition and parsing modules supply the implementation and generated Kotlin grammar.
 
@@ -99,6 +113,29 @@ For example, a host can render recognized values while retaining the original ra
 Python offsets count Unicode code points. If passing them to an API using UTF-16, convert against the original source: `len(source[:offset].encode("utf-16-le")) // 2`. Rendering changes text length; output indices cannot replace source indices.
 
 ## Gradle setup
+
+Add the repository to the host's `settings.gradle.kts`:
+
+```kotlin
+dependencyResolutionManagement {
+	repositories {
+		maven("https://cary-rowen.github.io/speech-normalizer/maven/") {
+			content { includeGroup("io.github.cary-rowen") }
+		}
+		mavenCentral()
+	}
+}
+```
+
+Add the dependency inside the consuming module's `dependencies` block:
+
+```kotlin
+implementation("io.github.cary-rowen:speech-normalizer:0.1.1")
+```
+
+The artifact includes Kotlin metadata and a sources JAR. It targets Java 17 and is compiled with Kotlin 2.3.20; the consumer check uses that compiler and Gradle 9.1.0. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library has no Android framework dependency. Keep the host's Java and Kotlin bytecode targets aligned at 17.
+
+### Build from source
 
 Check out the repository at `vendor/speech-normalizer` in your project. In the root `build.gradle.kts`, supply the Kotlin JVM plugin (merge with existing plugin declarations):
 

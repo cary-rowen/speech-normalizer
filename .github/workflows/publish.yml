@@ -1,0 +1,118 @@
+name: Publish
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-publication
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require a version tag on main
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+
+          version = Path("VERSION").read_text().strip()
+          if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+              raise SystemExit("Invalid release version")
+          if os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
+              raise SystemExit("Run Publish against the matching version tag")
+          subprocess.run(["git", "merge-base", "--is-ancestor", os.environ["GITHUB_SHA"], "origin/main"], check=True)
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/tests.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+          path: distribution
+      - uses: actions/checkout@v7
+        with:
+          path: package-site
+          fetch-depth: 0
+      - name: Load previous package versions
+        working-directory: package-site
+        run: |
+          if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
+            git switch -C gh-pages origin/gh-pages
+          else
+            git switch --orphan gh-pages
+          fi
+      - name: Add the verified artifacts without replacing published versions
+        run: python tools/build_repository.py --python-dist distribution/python --maven-repo distribution/site/maven --output package-site --revision "$GITHUB_SHA"
+      - name: Save package repository
+        working-directory: package-site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish $GITHUB_REF_NAME"
+          fi
+          git push origin HEAD:gh-pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: package-site
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy package indexes
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+          path: distribution
+      - name: Attach packages to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$(cat VERSION)"
+          manifest="distribution/site/releases/$version.json"
+          printf 'Python and Kotlin packages from commit `%s`.\n\nInstallation: https://github.com/cary-rowen/speech-normalizer#readme\n\nPackage repository: https://cary-rowen.github.io/speech-normalizer/\n' "$GITHUB_SHA" > release-notes.md
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md distribution/python/* distribution/site/maven/io/github/cary-rowen/speech-normalizer/"$version"/*.jar "$manifest"
+          fi

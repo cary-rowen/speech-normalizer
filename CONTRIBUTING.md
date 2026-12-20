@@ -67,6 +67,8 @@ Commit generated files with their sources. Each generator supports `--check` and
 
 ## Packaging and consumer updates
 
+Published dependencies and release steps are described in [releasing](docs/releasing.md). `VERSION` supplies both the Python and Maven version. Never replace an existing published version.
+
 `python -m build` creates a Python wheel and a source archive in `dist/`. The wheel contains the runtime package, type marker and license. The source archive also contains documentation, test data, generation tools and the Kotlin project, so it can run the repository checks after extraction.
 
 When updating a vendored copy, copy from one committed revision and retain the license and source revision. Compare both Python and Kotlin sources with that revision; do not update just one runtime. Run the host's own annotation, offset and performance checks when runtime behavior changes. Library JVM tests do not cover Android ART, Binder, NVDA speech sequences or audible output.
