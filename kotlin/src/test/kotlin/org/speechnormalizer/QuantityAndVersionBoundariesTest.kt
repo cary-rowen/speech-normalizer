@@ -19,7 +19,7 @@ class QuantityAndVersionBoundariesTest {
 			val text = head + separator + "1.3-1.4"
 			assertEquals(text, renderMatches(text, false, 2))
 		}
-		assertEquals("one point two-one point three", renderMatches("1.2-1.3", false))
+		assertEquals("one point two to one point three", renderMatches("1.2-1.3", false))
 		assertEquals("v one dot two, one point three", renderMatches("v1.2, 1.3", false))
 	}
 

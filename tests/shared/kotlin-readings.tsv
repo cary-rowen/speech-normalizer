@@ -43,3 +43,23 @@
 9	duration:12:30, 50%	duration:十二分三十秒, 百分之五十	duration:twelve minutes thirty seconds, fifty percent
 9	duration:12:30. 50%	duration:十二分三十秒. 百分之五十	duration:twelve minutes thirty seconds. fifty percent
 9	12点30分, 50%	十二点三十分, 百分之五十	twelve thirty, fifty percent
+2	10-20	十至二十	ten to twenty
+2	10–20%	百分之十至百分之二十	ten percent to twenty percent
+2	14–3%	百分之十四至百分之三	fourteen percent to three percent
+2	10–3	十至三	ten to three
+9	Pages 10-20: 30 items	Pages 十至二十: 30 items	Pages ten to twenty: 30 items
+9	Phase 1 - 2026-03-04	Phase 1 - 二 零 二 六年三月四日	Phase 1 - March fourth two thousand twenty six
+9	3–14%—见下文	百分之三至百分之十四—见下文	three percent to fourteen percent—见下文
+9	3–14%——见下文	百分之三至百分之十四——见下文	three percent to fourteen percent——见下文
+9	3–14年	三至十四年	three to fourteen年
+4	0.1.12-1	零 点 一 点 一 二-1	zero dot one dot one two-1
+4	1.2.3-4	一 点 二 点 三-4	one dot two dot three-4
+4	version 1.2.3-4	version 一 点 二 点 三-4	version one dot two dot three-4
+9	1.2.3-20260101	一 点 二 点 三-20260101	one dot two dot three-20260101
+4	version 1.2-1	version 一 点 二-1	version one dot two-1
+4	version 1.2-3	version 一 点 二-3	version one dot two-3
+4	build 2.0-100	build 二 点 零-100	build two dot zero-100
+4	release 1.0-2	release 一 点 零-2	release one dot zero-2
+4	版本1.2-3	版本一 点 二-3	版本one dot two-3
+4	v 1.2-1	v 一 点 二-1	v one dot two-1
+4	v:1.2-1	v:一 点 二-1	v:one dot two-1

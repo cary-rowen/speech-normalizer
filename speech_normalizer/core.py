@@ -4,9 +4,9 @@ from collections.abc import Collection, Iterator, Mapping
 import re
 from typing import Literal
 
-from .parsing import parse
+from .parsing import NUMBER_RANGE_PARTS, PERCENT_RANGE_PARTS, VERSION_CONTEXT, parse, parse_version
 from .money import INVALID_TAIL, SPACE_POSSESSIVE
-from .recognize import TOKENS, HOST_TOKENS
+from .recognize import AMOUNT, HOST_TOKENS, PERCENT, RANGE_OP, TOKENS
 from .values import (
 	Date,
 	DateTime,
@@ -26,6 +26,12 @@ from .verbalize import language_for, read_value, separate_words
 
 _DIGIT = re.compile(r"\d")
 _SCALE_SUFFIX = re.compile(r"\s*+[十百千万亿兆萬億]")
+_ENGLISH_SCALE = re.compile(rf"{SPACE_POSSESSIVE}(?ai:thousand|million|billion|trillion)(?![A-Za-z])")
+_PERCENT_CHAIN_NEXT = re.compile(rf"{RANGE_OP}{AMOUNT}")
+_PERCENT_CHAIN_UNIT = re.compile(rf"{SPACE_POSSESSIVE}{PERCENT}[\dA-Za-z_%％‰]*")
+_RANGE_TAIL = re.compile(
+	r"(?:[:：]\d++(?:[:：]\d++)*+|[点點时時]\d++分(?:\d++(?:[.．]\d++)?秒)?|月\d++(?:日|[号號](?![\u3400-\u9fff\uf900-\ufaff]))|年\d++月(?:\d++(?:日|[号號](?![\u3400-\u9fff\uf900-\ufaff])))?)"
+)
 _SEMANTIC_TAIL = re.compile(
 	rf"(?:[.,．][.．]?\d|{SPACE_POSSESSIVE}(?:[:：/／\\+＋－–—−~-]{SPACE_POSSESSIVE}\d|[:：～]|[%％‰℃℉$¥￥€£]|[^\W\d_]))"
 )
@@ -109,6 +115,36 @@ def _dotted_version_before(text: str, index: int) -> bool:
 	)
 
 
+def _has_unsupported_unicode(raw: str) -> bool:
+	if raw.isascii():
+		return False
+	return any(char.isdecimal() and not char.isascii() for char in raw) or any(
+		char in "．，／－＋−–—" for char in raw
+	)
+
+
+def _percent_chain_end(text: str, start: int) -> tuple[int, bool]:
+	pos = start
+	while pos < len(text) and _is_horizontal_space(text[pos]):
+		pos += 1
+	if pos >= len(text) or text[pos] not in "-－−–—~～":
+		return start, False
+	cursor = start
+	steps = 0
+	while True:
+		step = _PERCENT_CHAIN_NEXT.match(text, cursor)
+		if step is None:
+			break
+		cursor = step.end()
+		steps += 1
+	if not steps:
+		return start, False
+	unit = _PERCENT_CHAIN_UNIT.match(text, cursor)
+	if unit is not None:
+		return unit.end(), True
+	return cursor, False
+
+
 def scan(
 	text: str,
 	*,
@@ -138,200 +174,336 @@ def scan(
 	currencies = currencies if currencies is not None else {}
 	quantity_protected_until = 0
 	version_protected_until = 0
-	for match in (HOST_TOKENS if preserve_unicode_numbers else TOKENS).finditer(text):
-		start, end = match.span()
-		kind = match.lastgroup or "plain"
-		if kind == "unicode_number":
-			kind = "number"
-		if kind == "space":
-			continue
-		if kind in ("plain", "newline", "protected"):
-			if kind == "protected" and start < quantity_protected_until:
-				slash = _SLASH_NUMERIC.fullmatch(match[0])
-				slash_tail = _PERCENT_TAIL.match(text, end - len(slash["pending"] or "")) if slash else None
-				if slash_tail:
-					quantity_protected_until = max(quantity_protected_until, slash_tail.end())
-			yield Span(start, end, None)
-			continue
-		in_quantity_chain = start < quantity_protected_until
-		in_version_chain = start < version_protected_until
-		in_protected_range = in_quantity_chain or in_version_chain
-		is_numeric_operand = kind in ("percent", "temperature", "number", "integer")
-		percent_tail = (
-			_PERCENT_TAIL.match(text, end)
-			if kind in ("percent", "temperature", "time", "duration")
-			or (in_quantity_chain and is_numeric_operand)
-			else None
-		)
-		if percent_tail:
-			quantity_protected_until = max(quantity_protected_until, percent_tail.end())
-		value = (
-			None
-			if in_protected_range
-			else Number(match[0])
-			if kind == "integer"
-			else parse(kind, match[0], text[max(0, start - 24) : start], currencies)
-		)
-		left = text[start - 1] if start else ""
-		right = text[end : end + 1]
-		boundary = start
-		while boundary and _is_horizontal_space(text[boundary - 1]):
-			boundary -= 1
-		preceding = text[boundary - 1 : boundary] if boundary else ""
-		if kind == "money" and _MONEY_TAIL.match(text, end):
-			value = None
-		if isinstance(value, (Number, Version)):
-			version_prefix = (
-				isinstance(value, Version)
-				and left in ("v", "V")
-				and (
-					start == 1
-					or not (
-						text[start - 2].isascii() and (text[start - 2].isalnum() or text[start - 2] == "_")
+	percent_chain_checked_until = 0
+	pattern = HOST_TOKENS if preserve_unicode_numbers else TOKENS
+	pos = 0
+	while pos < len(text):
+		for match in pattern.finditer(text, pos):
+			start, end = match.span()
+			raw = match[0]
+			kind = match.lastgroup or "plain"
+			if kind == "unicode_number":
+				kind = "number"
+			if kind == "space":
+				continue
+			if kind in ("plain", "newline", "protected"):
+				if kind == "protected" and start < quantity_protected_until:
+					slash = _SLASH_NUMERIC.fullmatch(raw)
+					slash_tail = (
+						_PERCENT_TAIL.match(text, end - len(slash["pending"] or "")) if slash else None
 					)
-				)
-			)
-			if (left and (left.isascii() and left.isalpha() or left == "_") and not version_prefix) or (
-				right
-				and (right.isascii() and right.isalpha() or right == "_")
-				# Data-unit suffixes do not turn their preceding number into an identifier.
-				and not (
-					isinstance(value, Number) and left not in ("/", "\\") and _DATA_UNIT.match(text, end)
-				)
+					if slash_tail:
+						quantity_protected_until = max(quantity_protected_until, slash_tail.end())
+				yield Span(start, end, None)
+				continue
+			in_quantity_chain = start < quantity_protected_until
+			in_version_chain = start < version_protected_until
+			in_protected_range = in_quantity_chain or in_version_chain
+			restart = False
+			if (
+				not in_protected_range
+				and kind == "number_range"
+				and "." in raw
+				and "-" in raw
+				and VERSION_CONTEXT.search(text[max(0, start - 24) : start])
 			):
-				value = None
-			elif left and left in ".．/\\@%％‰$¥￥€£" or right in ("@", "%", "％", "‰"):
-				value = None
-			elif left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal():
-				value = None
-			elif isinstance(value, Number) and _SCALE_SUFFIX.match(text, end):
-				value = None
-			elif isinstance(value, Number) and _MERIDIEM_TAIL.match(text, end):
-				value = None
-		elif (
-			value is not None
-			and not isinstance(value, Money)
-			and any(char and (char.isascii() and char.isalpha() or char == "_") for char in (left, right))
-		):
-			value = None
-		if isinstance(value, (Time, Duration, Ratio, DateTime)) and (
-			percent_tail or _SEMANTIC_TAIL.match(text, end) or left in (".", "．", "/", "\\", "@")
-		):
-			value = None
-		if isinstance(value, (Time, Duration)) and preceding in (
-			"-",
-			"+",
-			"－",
-			"＋",
-			"−",
-			"–",
-			"—",
-			"~",
-			"～",
-		):
-			value = None
-		if isinstance(value, Version) or in_version_chain:
-			version_tail = _VERSION_TAIL.match(text, end)
-			if version_tail:
-				version_protected_until = max(version_protected_until, version_tail.end())
-				value = None
-		if isinstance(value, Version):
-			if preceding in ("-", "+", "－", "＋", "−", "–", "—", "~", "～") and not (
-				preceding == "-"
-				and boundary == start
-				and boundary > 1
-				and text[boundary - 2].isascii()
-				and text[boundary - 2].isalnum()
-				and not _dotted_version_before(text, boundary - 1)
-			):
-				value = None
-			else:
-				label_pos = start
-				while label_pos and text[label_pos - 1] in " :：":
-					label_pos -= 1
+				parts = NUMBER_RANGE_PARTS.fullmatch(raw)
 				if (
-					label_pos
-					and text[label_pos - 1] in ("v", "V")
+					parts is not None
+					and parts[2] == "-"
+					and "." in parts[1]
+					and "." not in parts[3]
+					and "．" not in parts[3]
+					and parse_version(parts[1], explicit=True) is not None
+				):
+					# Version suffixes resume at the hyphen under the ordinary number policy.
+					raw = parts[1]
+					end = start + len(raw)
+					kind = "number"
+					restart = True
+			percent_tail = (
+				_PERCENT_TAIL.match(text, end)
+				if kind in ("percent", "percent_range", "temperature", "time", "duration", "number_range")
+				or (
+					in_quantity_chain
+					and kind
+					in ("percent", "percent_range", "temperature", "number", "number_range", "integer")
+				)
+				else None
+			)
+			if percent_tail:
+				quantity_protected_until = max(quantity_protected_until, percent_tail.end())
+			range_tail = (
+				_RANGE_TAIL.match(text, end)
+				if kind == "number_range" and end < len(text) and text[end] in ":：点點时時年月"
+				else None
+			)
+			if range_tail:
+				quantity_protected_until = max(quantity_protected_until, range_tail.end())
+			if (
+				not in_protected_range
+				and kind == "number"
+				and end >= percent_chain_checked_until
+				and end < len(text)
+				and (text[end] in "-－−–—~～" or _is_horizontal_space(text[end]))
+			):
+				chain_end, is_percent_chain = _percent_chain_end(text, end)
+				if chain_end > percent_chain_checked_until:
+					percent_chain_checked_until = chain_end
+				if is_percent_chain:
+					quantity_protected_until = max(quantity_protected_until, chain_end)
+					in_protected_range = True
+			value = (
+				None
+				if in_protected_range
+				else Number(raw)
+				if kind == "integer"
+				else parse(kind, raw, text[max(0, start - 24) : start], currencies)
+			)
+			left = text[start - 1] if start else ""
+			right = text[end : end + 1]
+			if kind == "integer":
+				boundary = start
+				preceding = ""
+			else:
+				boundary = start
+				while boundary and _is_horizontal_space(text[boundary - 1]):
+					boundary -= 1
+				preceding = text[boundary - 1 : boundary] if boundary else ""
+			if kind in ("number_range", "percent_range"):
+				after_boundary = end
+				while after_boundary < len(text) and _is_horizontal_space(text[after_boundary]):
+					after_boundary += 1
+				following = text[after_boundary : after_boundary + 1] if after_boundary < len(text) else ""
+			else:
+				after_boundary = end
+				following = ""
+			pending_range = False
+			if following and following in "-－−–—~～":
+				tail_start = after_boundary + 1
+				while tail_start < len(text) and _is_horizontal_space(text[tail_start]):
+					tail_start += 1
+				pending_range = (
+					tail_start == len(text)
+					or text[tail_start] in ")]}）］｝】〉》」』，。；！？,;!?"
+					or following != "—"
+					and text[tail_start] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+				)
+			if kind == "money" and _MONEY_TAIL.match(text, end):
+				value = None
+			if isinstance(value, (Number, Version)):
+				version_prefix = (
+					isinstance(value, Version)
+					and left in ("v", "V")
 					and (
-						label_pos == 1
+						start == 1
 						or not (
-							text[label_pos - 2].isascii()
-							and (text[label_pos - 2].isalnum() or text[label_pos - 2] == "_")
+							text[start - 2].isascii()
+							and (text[start - 2].isalnum() or text[start - 2] == "_")
 						)
 					)
-				):
-					v_boundary = label_pos - 1
-					while v_boundary and _is_horizontal_space(text[v_boundary - 1]):
-						v_boundary -= 1
-					v_preceding = text[v_boundary - 1 : v_boundary] if v_boundary else ""
-					if v_preceding in (
-						"-",
-						"+",
-						"－",
-						"＋",
-						"−",
-						"–",
-						"—",
-						"~",
-						"～",
-					) and _dotted_version_before(text, v_boundary - 1):
-						value = None
-		if isinstance(value, (Date, DateTime)) and (
-			left in ("-", "+", "－", "＋", "−", "–", "—", ":", "=", "#")
-			or right in ("/", "\\", ":", "：", "-", "+", "－", "＋", "−", "–", "—", "=", "#")
-			or right == "."
-			and end + 1 < len(text)
-			and text[end + 1].isalnum()
-		):
-			value = None
-		if isinstance(value, (Percent, Temperature)) and (
-			percent_tail or preceding and preceding in "+-－−＋–—~～/／"
-		):
-			value = None
-		if (
-			value is not None
-			and not isinstance(value, (Number, Version))
-			and (left in ("@", "%", "％", "‰", "/", "\\") or right in ("@", "%", "％", "‰", "\\"))
-		):
-			value = None
-		temperature_sign = (
-			kind == "temperature"
-			and left.isalnum()
-			and not left.isdecimal()
-			and not (left == "度" and start > 1 and text[start - 2].isdecimal())
-		)
-		if match[0][0] in "+＋-－−" and (
-			left
-			and (left.isalnum() or left in "_+＋-－−%％‰℃℉")
-			and not temperature_sign
-			or preceding
-			and preceding in "%％‰℃℉"
-		):
-			value = None
-		if (
-			preserve_unicode_numbers
-			and kind != "money"
-			and (
-				any(char.isdecimal() and not char.isascii() for char in match[0])
-				or any(char in "．，／－＋−–—" for char in match[0])
-			)
-		):
-			value = None
-		if enabled_rules is not None and value is not None:
-			rule = (
-				(
-					"money"
-					if isinstance(value.first, Money)
-					else "time_range"
-					if value.relation == "to"
-					else "progress"
 				)
-				if isinstance(value, Pair)
-				else _VALUE_RULES[type(value)]
-			)
-			if rule not in enabled_rules:
+				if (left and (left.isascii() and left.isalpha() or left == "_") and not version_prefix) or (
+					right
+					and (right.isascii() and right.isalpha() or right == "_")
+					# Data-unit suffixes do not turn their preceding number into an identifier.
+					and not (
+						isinstance(value, Number) and left not in ("/", "\\") and _DATA_UNIT.match(text, end)
+					)
+				):
+					value = None
+				elif left and left in ".．/\\@%％‰$¥￥€£" or right in ("@", "%", "％", "‰"):
+					value = None
+				elif left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal():
+					value = None
+				elif isinstance(value, Number) and _SCALE_SUFFIX.match(text, end):
+					value = None
+				elif isinstance(value, Number) and _MERIDIEM_TAIL.match(text, end):
+					value = None
+			elif kind == "number_range" and value is not None:
+				if (
+					(left and (left.isascii() and left.isalpha() or left == "_"))
+					or (
+						right
+						and (right.isascii() and right.isalpha() or right == "_")
+						and not (left not in ("/", "\\") and _DATA_UNIT.match(text, end))
+					)
+					or (left and left in ".．/\\@%％‰$¥￥€£℃℉")
+					or (right and right in "@%％‰\\℃℉-－−–~～")
+					or (
+						right in (".", "．")
+						and end + 1 < len(text)
+						and (text[end + 1].isalnum() or text[end + 1] == "_")
+					)
+					or range_tail
+					or (left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal())
+					or percent_tail
+					or (preceding and preceding in "+-－−＋–—~～/／*×÷=")
+					or (following and following in "=×÷*%％‰℃℉")
+					or pending_range
+					or _SCALE_SUFFIX.match(text, end)
+					or _ENGLISH_SCALE.match(text, end)
+					or _MERIDIEM_TAIL.match(text, end)
+				):
+					value = None
+			elif (
+				value is not None
+				and kind != "money"
+				and any(char and (char.isascii() and char.isalpha() or char == "_") for char in (left, right))
+			):
 				value = None
-		yield Span(start, end, value)
+			if (
+				kind == "percent_range"
+				and value is not None
+				and (
+					percent_tail
+					or (preceding and preceding in "+-－−＋–—~～/／*×÷=")
+					or (following and following in "=×÷*")
+					or pending_range
+					or (left and left in ".．$¥￥€£")
+					or (left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal())
+					or (right and right in "℃℉-－−–~～")
+				)
+			):
+				value = None
+			if isinstance(value, (Time, Duration, Ratio, DateTime)) and (
+				percent_tail or _SEMANTIC_TAIL.match(text, end) or left in (".", "．", "/", "\\", "@")
+			):
+				value = None
+			if isinstance(value, (Time, Duration)) and preceding in (
+				"-",
+				"+",
+				"－",
+				"＋",
+				"−",
+				"–",
+				"—",
+				"~",
+				"～",
+			):
+				value = None
+			if isinstance(value, Version) or in_version_chain:
+				version_tail = _VERSION_TAIL.match(text, end)
+				if version_tail:
+					version_protected_until = max(version_protected_until, version_tail.end())
+					value = None
+			if isinstance(value, Version):
+				if preceding in ("-", "+", "－", "＋", "−", "–", "—", "~", "～") and not (
+					preceding == "-"
+					and boundary == start
+					and boundary > 1
+					and text[boundary - 2].isascii()
+					and text[boundary - 2].isalnum()
+					and not _dotted_version_before(text, boundary - 1)
+				):
+					value = None
+				else:
+					label_pos = start
+					while label_pos and text[label_pos - 1] in " :：":
+						label_pos -= 1
+					if (
+						label_pos
+						and text[label_pos - 1] in ("v", "V")
+						and (
+							label_pos == 1
+							or not (
+								text[label_pos - 2].isascii()
+								and (text[label_pos - 2].isalnum() or text[label_pos - 2] == "_")
+							)
+						)
+					):
+						v_boundary = label_pos - 1
+						while v_boundary and _is_horizontal_space(text[v_boundary - 1]):
+							v_boundary -= 1
+						v_preceding = text[v_boundary - 1 : v_boundary] if v_boundary else ""
+						if v_preceding in (
+							"-",
+							"+",
+							"－",
+							"＋",
+							"−",
+							"–",
+							"—",
+							"~",
+							"～",
+						) and _dotted_version_before(text, v_boundary - 1):
+							value = None
+			if isinstance(value, (Date, DateTime)) and (
+				left in ("-", "+", "－", "＋", "−", "–", "—", ":", "=", "#")
+				or right in ("/", "\\", ":", "：", "-", "+", "－", "＋", "−", "–", "—", "=", "#")
+				or right == "."
+				and end + 1 < len(text)
+				and text[end + 1].isalnum()
+			):
+				value = None
+			if isinstance(value, (Percent, Temperature)) and (
+				percent_tail or preceding and preceding in "+-－−＋–—~～/／"
+			):
+				value = None
+			if (
+				value is not None
+				and not isinstance(value, (Number, Version))
+				and (left in ("@", "%", "％", "‰", "/", "\\") or right in ("@", "%", "％", "‰", "\\"))
+			):
+				value = None
+			temperature_sign = (
+				kind == "temperature"
+				and left.isalnum()
+				and not left.isdecimal()
+				and not (left == "度" and start > 1 and text[start - 2].isdecimal())
+			)
+			if raw[0] in "+＋-－−" and (
+				left
+				and (left.isalnum() or left in "_+＋-－−%％‰℃℉")
+				and not temperature_sign
+				or preceding
+				and preceding in "%％‰℃℉"
+			):
+				value = None
+			if preserve_unicode_numbers and value is not None:
+				if kind == "percent_range":
+					parts = PERCENT_RANGE_PARTS.fullmatch(raw)
+					if (
+						parts is None
+						or _has_unsupported_unicode(parts[1])
+						or _has_unsupported_unicode(parts[4])
+						or (parts[2] is not None and parts[2].strip() != parts[5].strip())
+					):
+						value = None
+				elif kind == "number_range":
+					parts = NUMBER_RANGE_PARTS.fullmatch(raw)
+					if (
+						parts is None
+						or _has_unsupported_unicode(parts[1])
+						or _has_unsupported_unicode(parts[3])
+					):
+						value = None
+				elif kind != "money" and _has_unsupported_unicode(raw):
+					value = None
+			if enabled_rules is not None and value is not None:
+				rule = (
+					(
+						"money"
+						if isinstance(value.first, Money)
+						else "percent"
+						if isinstance(value.first, Percent)
+						else "number"
+						if isinstance(value.first, Number)
+						else "time_range"
+						if value.relation == "to"
+						else "progress"
+					)
+					if isinstance(value, Pair)
+					else _VALUE_RULES[type(value)]
+				)
+				if rule not in enabled_rules:
+					value = None
+			yield Span(start, end, value)
+			if restart:
+				pos = end
+				break
+		else:
+			break
 
 
 def normalize(

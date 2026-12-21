@@ -69,4 +69,24 @@ class PerformanceTest {
 			assertEquals(text, renderMatches(text, true, 2))
 		}
 	}
+
+	@Test(timeout = 5000) fun repeatedVersionSuffixesStayLinear() {
+		assertEquals("version 一 点 二-3 ".repeat(4000), TextFormats.normalize("version 1.2-3 ".repeat(4000), true))
+	}
+
+	@Test(timeout = 5000) fun longFailedRangeChainsStayLinear() {
+		val cases = listOf(
+			"1-".repeat(16000) + "a",
+			"1 - ".repeat(10000) + "1a",
+			"1–".repeat(10000) + "1%",
+			"1 – ".repeat(10000) + "1%",
+			"1 – ".repeat(10000) + "1a",
+			"1%-".repeat(10000) + "1%",
+			"1–" + " ".repeat(32000) + "abc",
+			"1" + "0".repeat(10000) + "–" + "2" + "0".repeat(10000) + "%",
+		)
+		for (text in cases) {
+			assertEquals(text, TextFormats.normalize(text, true, 2))
+		}
+	}
 }

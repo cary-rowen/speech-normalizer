@@ -9,18 +9,18 @@ from kotlin_regex import ascii_case_groups
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
 from speech_normalizer import core, parsing, recognize  # noqa: E402
-from speech_normalizer.money import SPACE  # noqa: E402
+from speech_normalizer.money import HORIZONTAL_SPACE  # noqa: E402
 
 WHITESPACE = r"[\t-\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
-HORIZONTAL = r"[\t\u001f \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*"
+HORIZONTAL = r"[\t\u001f \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]"
 WORD = r"[\p{L}\p{N}_]"
 
 
 def kotlin_pattern(source: str) -> str:
 	# Android ICU has no UNICODE_CHARACTER_CLASS; Python's word class excludes marks.
-	return (
+	pattern = (
 		re.sub(r"\(\?P<([a-z_]+)>", lambda m: "(?<" + m[1].replace("_", "") + ">", ascii_case_groups(source))
-		.replace(SPACE, HORIZONTAL)
+		.replace(HORIZONTAL_SPACE, HORIZONTAL)
 		.replace(r"[^\W\d_]", r"[\p{L}\p{Nl}\p{No}]")
 		.replace(r"[^\W_]", r"[\p{L}\p{N}]")
 		.replace(r"\b", rf"(?:(?<!{WORD})(?={WORD})|(?<={WORD})(?!{WORD}))")
@@ -28,16 +28,24 @@ def kotlin_pattern(source: str) -> str:
 		.replace(r"\d", r"\p{Nd}")
 		.replace(r"\s", WHITESPACE)
 	)
+	assert not re.search(r"\\[sSdDwWbv]", pattern), "Untranslated Python Unicode character class"
+	return pattern
 
 
 patterns = {
 	"tokens": recognize.HOST_TOKENS.pattern,
 	"number": parsing._NUMBER.pattern,
-	"versionContext": parsing._VERSION.pattern,
+	"percentRange": parsing.PERCENT_RANGE_PARTS.pattern,
+	"numberRange": parsing.NUMBER_RANGE_PARTS.pattern,
+	"versionContext": parsing.VERSION_CONTEXT.pattern,
 	"durationContext": parsing._DURATION.pattern,
 	"ratioContext": parsing._RATIO.pattern,
 	"time": "(?i:" + parsing._TIME.pattern + ")",
 	"scaleSuffix": core._SCALE_SUFFIX.pattern,
+	"englishScale": core._ENGLISH_SCALE.pattern,
+	"percentChainNext": core._PERCENT_CHAIN_NEXT.pattern,
+	"percentChainUnit": core._PERCENT_CHAIN_UNIT.pattern,
+	"rangeTail": core._RANGE_TAIL.pattern,
 	"semanticTail": core._SEMANTIC_TAIL.pattern,
 	"versionTail": core._VERSION_TAIL.pattern,
 	"quantityTail": core._PERCENT_TAIL.pattern,
@@ -67,4 +75,4 @@ target = root / "kotlin/src/main/kotlin/org/speechnormalizer/TextGrammar.kt"
 if "--check" in sys.argv:
 	assert target.read_text(encoding="utf-8") == text, "Run tools/sync_text_grammar.py"
 else:
-	target.write_text(text, encoding="utf-8")
+	target.write_text(text, encoding="utf-8", newline="\n")

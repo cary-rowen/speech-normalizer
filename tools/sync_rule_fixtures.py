@@ -91,5 +91,5 @@ target = root / "tests/shared/rules-parity.tsv"
 if "--check" in sys.argv:
 	assert target.read_text(encoding="utf-8") == text, "Run tools/sync_rule_fixtures.py"
 else:
-	target.write_text(text, encoding="utf-8")
+	target.write_text(text, encoding="utf-8", newline="\n")
 print(f"{len(sources)} inputs, {len(lines) * 2} exact language/threshold checks")

@@ -60,6 +60,32 @@ class PerformanceTests(unittest.TestCase):
 			self.assertEqual(normalize(text, "zh-CN", spell_from=2, preserve_integers=True), text)
 		self.assertLess(perf_counter() - start, 5)
 
+	def test_repeated_version_suffixes_stay_linear(self):
+		start = perf_counter()
+		self.assertEqual(
+			"version 一 点 二-3 " * 4000,
+			normalize("version 1.2-3 " * 4000, "zh-CN", preserve_integers=True),
+		)
+		self.assertLess(perf_counter() - start, 5)
+
+	def test_long_failed_range_chains_stay_linear(self):
+		start = perf_counter()
+		for text in (
+			"1-" * 16000 + "a",
+			"1 - " * 10000 + "1a",
+			"1–" * 10000 + "1%",
+			"1 – " * 10000 + "1%",
+			"1 – " * 10000 + "1a",
+			"1%-" * 10000 + "1%",
+			"1–" + " " * 32000 + "abc",
+			"1" + "0" * 10000 + "–" + "2" + "0" * 10000 + "%",
+		):
+			self.assertEqual(
+				text,
+				normalize(text, "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True),
+			)
+		self.assertLess(perf_counter() - start, 5)
+
 
 if __name__ == "__main__":
 	unittest.main()

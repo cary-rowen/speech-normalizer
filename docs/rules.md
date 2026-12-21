@@ -8,14 +8,14 @@ These are supported conventions, not a proof that arbitrary prose has only one m
 
 | Rule | Recognized examples | Unchanged or treated differently |
 | --- | --- | --- |
-| Number | `12.50`, `.5`, `1,234.50`, `164.50 KB/s` | Invalid grouping such as `1,23`; scientific notation; numbers inside identifiers and paths |
+| Number | `12.50`, `.5`, `1,234.50`, `164.50 KB/s`, `3-14`, `3–14`, `1,000-2,000` | Invalid grouping such as `1,23`; scientific notation; numbers inside identifiers and paths; phone-shaped or spaced hyphen pairs such as `1234-5678`, `1000-2000`, `3 - 14` |
 | Version | `0.1.12`, `v1.2`, `version 3.10`, `package-0.1.12.zip` | Bare IPv4-shaped text; malformed or arithmetic version chains |
 | Money | `USD 12.05`, `100元`, `１００．５０元` | Unmapped `$12`; conflicting currencies; unknown scales and ambiguous word suffixes |
 | Date | `2026-03-04`, `2026/03/04`, `2026年3月4日`, `3月4日`, `29/02/2024` | `03/04/2026` is ambiguous; `2026.03.04` is dotted text, read as a version; partial year/month labels use ordinary number policy |
 | Time | `08:05 AM`, `8.05 PM`, `12点30分`, `12點30分` | Bare `08:05`, `12:30.5`, a lone `2点` or `3时`, labels beginning a longer word |
 | Duration | `elapsed 01:30`, `耗时1时30分` | A colon alone does not establish elapsed time |
 | Date-time | `2026-03-04T08:05Z`, `2026-03-04T08:05+08:00` | Invalid dates, invalid offsets, combined ISO and AM/PM forms |
-| Percent / per mille | `12.5%`, `10％`, `0.5‰` | Malformed numbers and arithmetic/range chains such as `10%-20.5%` |
+| Percent / per mille | `12.5%`, `10％`, `0.5‰`, `3–14%`, `3-14%`, `3%–14%`, `3–14‰` | Malformed numbers, descending/equal pairs (`50%-10%`), spaced ASCII `-` (`3 - 14%`), signed ASCII `-` (`-3-14%`), mixed units (`3%–14‰`), and 3+ chains (`3–14–20%`) |
 | Temperature | `25℃`, `-3.5℃`, `1.00℉` | Bare degree signs and ambiguous ranges such as `10℃ -20℃` |
 | Ratio | `ratio 3:2`, `score 2:1`, `比例3:2` | A bare colon does not distinguish a clock, ratio or citation |
 
@@ -30,6 +30,17 @@ At threshold 2, `164.50 KB/s` reads `一 六 四 点 五 零 KB/s`; at threshold
 Three or more dotted components can establish a version. The labels `v`, `version`, `build`, `release` and `版本` also allow two components. A product name alone does not. Four components each in the IPv4 range stay unchanged unless a version label is present. Version reading preserves written components; it does not validate SemVer or interpret prerelease/build suffixes.
 
 Python's default API accepts Unicode decimal digits and supported fullwidth separators. Kotlin, and Python with `preserve_unicode_numbers=True`, preserve unsupported Unicode and mixed-width forms. Supported Unicode money remains an exception with explicit grammar. See the [shared contracts](../tests/README.md) for both readings and preservation cases.
+
+## Numeric and percentage ranges
+
+Numeric and percentage/per-mille ranges produce `Pair(Number, Number, "to")` (under the `"number"` rule) and `Pair(Percent, Percent, "to")` (under the `"percent"` rule). Numeric range endpoints express quantities rather than digit strings, so they read as cardinals/decimals regardless of `spell_from` or `preserve_integers`, while endpoints longer than 16 integer digits still spell safely.
+
+- **Unambiguous separators (`–`, `—`, `~`, `～`)** accept optional horizontal whitespace on either side (`3–14%`, `3 – 14%`, `3– 14%`, `3 –14%`, `10％～20.5％`, `1000–2000`, `3–14`), tightly attached signed endpoints (`-3–14%`, `-10–-2%`, `-5–10`) when the leading sign is not attached to a preceding word character (`涨幅-3–14%` stays unchanged), and both ascending and descending distinct endpoints (`3–14%`, `14–3%`, `50%–10%`, `10–3`). Equal endpoints (`10–10`, `50%–50%`, `0.00–0`) stay unchanged.
+- **Percentage and per-mille ranges** require a unit on the right endpoint (`3–14%`, `3%–14%`, `3–14‰`, `3‰–14‰`). When both endpoints carry units, they must match (`3%–14‰` stays unchanged; under `preserve_unicode_numbers=True` / Kotlin, mixed widths such as `3%–14％` also stay unchanged).
+- **Whole-chain fallback and boundary guards**: Multi-element chains (`3–14–20%`, `10–20–30`, `1.2–1.3–1.4`), leading-zero multi-digit endpoints (`03–14%`, `03–14`), incomplete expressions (`3-14-`, `3–14%–`, `–14%`), mathematical minus `−` (`U+2212`), fullwidth `－`, and ranges adjacent to arithmetic operators, scales, meridiem markers, temperatures or clock/date tails (`10%–20% + 30%`, `3-14=-11`, `10-20 million`, `10-20万人`, `3-5 PM`, `3–14℃`, `3–14:30`, `10–12点30分`, `3–12月31日`) remain unchanged as whole rejected spans.
+- **ASCII hyphen (`-`) trade-offs**: ASCII `-` is heavily overloaded with subtraction, phone numbers, dates, versions and identifiers. Automatic ASCII `-` ranges therefore require tight attachment with no spaces (`3-14%`, `3%-14%`, `3-14`, `50-80`, `3.5-14.2`, `1,000-2,000`), unsigned endpoints (`-3-14%` and `3--14%` stay unchanged), and strictly ascending values (`first < last`, so `10-3` and `50%-10%` stay unchanged). Spaced forms such as `3 - 14` and `10% - 20%` return whole rejected spans rather than splitting on the hyphen. To protect telephone numbers and multi-segment codes without ad-hoc heuristics, bare ungrouped ASCII `-` integer pairs with leading zeros (`010-12345678`), 3+ segments (`400-123-4567`, `138-0013-8000`), `3-4` widths (`555-1234`), `4-4` widths (`1234-5678`, `1000-2000`, `1950-1960年`) or 5+-digit right endpoints (`400-1234567`) bypass range matching and keep ordinary integer/threshold handling; use grouping commas (`1,000-2,000`), decimals (`3.5-14.2`) or unambiguous separators (`1000–2000`, `1950–1960年`) when a range is intended. Monetary forms with ASCII `-` such as `50-80元/人`, `满100-20元` and `¥531-¥699` remain governed by the money rule below.
+
+These rules capture common range conventions and do not eliminate every ambiguity in unconstrained text (for example, unspaced ASCII subtraction `3-14` in mathematical prose, `1000-2000` vs telephone `1234-5678`, or en-dash sports scores such as `10–3`). Supply explicit `Pair` values when the caller knows the exact semantics.
 
 ## Money
 

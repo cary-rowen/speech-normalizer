@@ -100,9 +100,10 @@ def read_value(value: object, language: _Language, spell_from: int, preserve_int
 		relation: str = value.relation
 		if relation not in ("to", "of"):
 			raise ValueError(f"Unsupported pair relation: {relation!r}")
+		# Numeric range endpoints express quantities, not digit strings or threshold-preserved integers.
 		return language.pair(
-			read_value(value.first, language, spell_from, preserve_integers),
-			read_value(value.second, language, spell_from, preserve_integers),
+			read_value(value.first, language, 17 if isinstance(value.first, Number) else spell_from, False),
+			read_value(value.second, language, 17 if isinstance(value.second, Number) else spell_from, False),
 			value.relation,
 		)
 	raise TypeError(f"Cannot read {type(value).__name__}")
