@@ -42,13 +42,13 @@ _RANGE_UNSIGNED_COMPLEX = (
 	r"|(?<![\w./\\．])[.．]\d++)"
 )
 _PERCENT_RANGE = (
-	rf"(?<![\dA-Za-z_.．%％‰℃℉]){AMOUNT}{_HS}(?:"
+	rf"(?<![\dA-Za-z_.．%％‰°℃℉]){AMOUNT}{_HS}(?:"
 	rf"{PERCENT}(?:{RANGE_OP}{AMOUNT}(?:{_HS}{PERCENT})?)++"
 	rf"|{_RANGE_SEP}{_HS}{AMOUNT}{_HS}{PERCENT}(?:{RANGE_OP}{AMOUNT}(?:{_HS}{PERCENT})?)*+"
 	rf")[\dA-Za-z_%％‰]*"
 )
 _NUMBER_RANGE = (
-	rf"(?<![\dA-Za-z_.．/\\@%％‰℃℉$¥￥€£+＋\-－−–—~～*×÷=])(?={AMOUNT}{_HS}[-–—~～])(?:"
+	rf"(?<![\dA-Za-z_.．/\\@%％‰°℃℉$¥￥€£+＋\-－−–—~～*×÷=])(?={AMOUNT}{_HS}[-–—~～])(?:"
 	rf"{AMOUNT}(?:{_UNAMBIGUOUS_RANGE_OP}{AMOUNT}|{_SPACED_HYPHEN}(?!{_CALENDAR}|{_DATE}[Tt]){AMOUNT})++"
 	rf"|(?:"
 	rf"(?:0(?!\d)|[1-9]\d{{0,2}})-[1-9]\d{{0,2}}"
@@ -80,7 +80,7 @@ TIME_RANGE = (
 TOKENS = re.compile(
 	# Common integers bypass the contextual patterns; plain text is yielded in bounded chunks.
 	r"(?P<space>[ \t]+)"
-	+ rf"|(?P<integer>\d++(?![\dA-Za-z_@+.．:：/／年月点點时時十百千万亿兆萬億~～至到\-－−–—]|,\d|{_HS}(?:{_CURRENCY}|(?ai:{_SCALE})(?![A-Za-z])|{PERCENT}|[℃℉]|{_MERIDIEM}|[十百千万亿兆萬億:：]|[-－−–—~～至到]{_HS}(?:[$¥￥€£]|[+＋\-－−]?[.．]?\d))))"
+	+ rf"|(?P<integer>\d++(?![\dA-Za-z_@+.．:：/／年月点點时時十百千万亿兆萬億~～至到\-－−–—]|,\d|{_HS}(?:{_CURRENCY}|(?ai:{_SCALE})(?![A-Za-z])|{PERCENT}|[°℃℉]|{_MERIDIEM}|[十百千万亿兆萬億:：]|[-－−–—~～至到]{_HS}(?:[$¥￥€£]|[+＋\-－−]?[.．]?\d))))"
 	+ rf"|(?P<protected>{_URI}[^\s<>\"，。；！？]+|{_PATH}|{_EMAIL}"
 	+ r"|(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?[eE][+-]?\d+"
 	+ rf"|{_MAC}"
@@ -95,7 +95,7 @@ TOKENS = re.compile(
 	+ rf"|(?P<percent_range>{_PERCENT_RANGE})"
 	+ rf"|(?P<number_range>{_NUMBER_RANGE})"
 	+ rf"|(?P<percent>(?<![\d.．%％‰])(?:{AMOUNT}){_HS}{PERCENT}[\dA-Za-z_%％‰]*)"
-	+ rf"|(?P<temperature>(?<![\d.．%％‰℃℉])(?:{AMOUNT}){_HS}[℃℉][\dA-Za-z_%％‰℃℉]*)"
+	+ rf"|(?P<temperature>(?<![\d.．%％‰°℃℉])(?:{AMOUNT}){_HS}[°℃℉][\dA-Za-z_%％‰°℃℉]*)"
 	+ rf"|(?P<number>{_NUMBER})"
 	+ rf"|(?P<newline>{_NEWLINE}(?:[ \t]*{_NEWLINE})*)"
 	+ rf"|(?P<plain>{_PLAIN}(?=\b|\s|$)|{_PLAIN}|.)",

@@ -107,6 +107,8 @@ def date(value: Date) -> str:
 
 def temperature(sign: str, whole: str, fraction: str | None, unit: str) -> str:
 	one = whole.lstrip("0") == "1" and (fraction is None or not fraction.strip("0"))
+	if unit == "°":
+		return _sign(sign) + _decimal(whole, fraction) + (" degree" if one else " degrees")
 	return (
 		_sign(sign)
 		+ _decimal(whole, fraction)

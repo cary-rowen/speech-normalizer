@@ -62,7 +62,7 @@ _PROTECTED_ENDPOINT = (
 	rf"(?:{SPACE_POSSESSIVE}{CURRENCY}{UNIT_END})?"
 )
 INVALID_TAIL = (
-	rf"(?:[\d_@$¥￥€£]|\s*+(?:[\d]|[^\W\d_]|[%％‰℃℉]|[.,．][.．]?\d)|"
+	rf"(?:[\d_@$¥￥€£]|\s*+(?:[\d]|[^\W\d_]|[%％‰°℃℉]|[.,．][.．]?\d)|"
 	rf"{SPACE_POSSESSIVE}{_OP_TAIL}{_PROTECTED_ENDPOINT})"
 )
 TOKEN = (

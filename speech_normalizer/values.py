@@ -112,13 +112,13 @@ class Percent:
 
 @dataclass(frozen=True, slots=True)
 class Temperature:
-	"""A decimal amount with an explicit Celsius or Fahrenheit symbol."""
+	"""A degree amount, with an optional explicit Celsius or Fahrenheit scale."""
 
 	amount: str
-	unit: Literal["℃", "℉"]
+	unit: Literal["°", "℃", "℉"]
 
 	def __post_init__(self) -> None:
-		if self.unit not in ("℃", "℉"):
+		if self.unit not in ("°", "℃", "℉"):
 			raise ValueError("Unsupported temperature unit")
 
 

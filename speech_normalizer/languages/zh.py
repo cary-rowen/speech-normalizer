@@ -137,6 +137,8 @@ def date(value: Date, *, words: Words = MANDARIN) -> str:
 
 
 def temperature(sign: str, whole: str, fraction: str | None, unit: str, *, words: Words = MANDARIN) -> str:
+	if unit == "°":
+		return _sign(sign, words) + _decimal(whole, fraction, words) + "度"
 	traditional = words is not MANDARIN
 	prefix = "零下" if sign == "-" else _sign(sign, words)
 	suffix = (
