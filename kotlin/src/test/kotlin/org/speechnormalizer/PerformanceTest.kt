@@ -1,7 +1,6 @@
 package org.speechnormalizer
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PerformanceTest {
@@ -28,21 +27,21 @@ class PerformanceTest {
 	@Test(timeout = 10000) fun repeatedUnicodePrefixesUseBoundedContext() {
 		for (size in listOf(4000, 8000, 16000, 32000)) {
 			val source = "😀1.2, ".repeat(size / 7)
-			assertTrue(TextFormats.normalize(source, true).startsWith("😀一 点 二, "))
+			assertEquals("😀一 点 二, ".repeat(size / 7), TextFormats.normalize(source, true))
 		}
 	}
 
 	@Test(timeout = 5000) fun quantityAndMoneyOperatorWhitespaceDoesNotBacktrack() {
 		val space = " ".repeat(16000)
-		for (text in listOf(
-			"10%-" + space + "abc",
-			"10% -" + space + "abc",
-			"25℃+" + space + "x",
-			"50%/" + space + "items",
-			"¥100 +" + space + "abc",
-			"¥100 + -" + space + "abc",
+		for ((text, expected) in listOf(
+			"10%-" + space + "abc" to "百分之十-" + space + "abc",
+			"10% -" + space + "abc" to "百分之十 -" + space + "abc",
+			"25℃+" + space + "x" to "二十五摄氏度+" + space + "x",
+			"50%/" + space + "items" to "百分之五十/" + space + "items",
+			"¥100 +" + space + "abc" to "一百元 +" + space + "abc",
+			"¥100 + -" + space + "abc" to "一百元 + -" + space + "abc",
 		)) {
-			renderMatches(text, true)
+			assertEquals(expected, renderMatches(text, true))
 		}
 	}
 
@@ -68,6 +67,26 @@ class PerformanceTest {
 		for (fragment in listOf("a-", "a.", ".-", "1-", "1: 1:")) {
 			val text = fragment.repeat(10000) + if (':' in fragment) "a" else "0"
 			assertEquals(text, renderMatches(text, true, 2))
+		}
+	}
+
+	@Test(timeout = 5000) fun repeatedVersionSuffixesStayLinear() {
+		assertEquals("version 一 点 二-3 ".repeat(4000), TextFormats.normalize("version 1.2-3 ".repeat(4000), true))
+	}
+
+	@Test(timeout = 5000) fun longFailedRangeChainsStayLinear() {
+		val cases = listOf(
+			"1-".repeat(16000) + "a",
+			"1 - ".repeat(10000) + "1a",
+			"1–".repeat(10000) + "1%",
+			"1 – ".repeat(10000) + "1%",
+			"1 – ".repeat(10000) + "1a",
+			"1%-".repeat(10000) + "1%",
+			"1–" + " ".repeat(32000) + "abc",
+			"1" + "0".repeat(10000) + "–" + "2" + "0".repeat(10000) + "%",
+		)
+		for (text in cases) {
+			assertEquals(text, TextFormats.normalize(text, true, 2))
 		}
 	}
 }

@@ -1,3 +1,4 @@
+from pathlib import Path
 import unittest
 
 from speech_normalizer import ALL_RULES, Number, normalize, read, scan
@@ -110,8 +111,6 @@ class BoundaryTests(unittest.TestCase):
 		self.assertEqual(normalize(text, "zh-CN", enabled_rules=()), text)
 
 	def test_invalid_clock_candidates_are_preserved_whole(self):
-		from pathlib import Path
-
 		cases = (
 			Path(__file__)
 			.with_name("shared")

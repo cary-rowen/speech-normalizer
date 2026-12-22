@@ -29,9 +29,13 @@ class MoneyTest {
 			}
 		}
 	}
-	@Test fun longInputsRemainBounded() {
-		for (text in listOf("1" + ",111".repeat(1023) + ",", "9".repeat(4096) + "元", "¥1" + ",111".repeat(1023), "1-".repeat(2000) + "元")) {
-			TextFormats.find(text, currencies).forEach { it.render(true) }
-		}
+	@Test(timeout = 5000) fun longInputsRemainBounded() {
+		val grouped = "1" + ",111".repeat(1023) + ","
+		assertTrue(TextFormats.find(grouped, currencies).isEmpty())
+		assertEquals("一 ".repeat(3069) + "一,", TextFormats.normalize(grouped, true, currencies = currencies))
+		assertEquals("九 ".repeat(4095) + "九元", renderMatches("9".repeat(4096) + "元", true))
+		assertEquals("一 ".repeat(3069) + "一元", renderMatches("¥1" + ",111".repeat(1023), true))
+		val rejected = "1-".repeat(2000) + "元"
+		assertEquals(rejected, renderMatches(rejected, true))
 	}
 }

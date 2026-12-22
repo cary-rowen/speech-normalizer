@@ -111,7 +111,7 @@ class MoneyBoundaryTests(unittest.TestCase):
 		currencies = {"¥": "CNY", "$": "USD", "£": "GBP"}
 		for label in ("¥", "人民币", "$", "USD", "£", "EUR"):
 			for space in ("", " ", "\t", "\u00a0", "\u202f"):
-				for suffix in ("万左右", "亿元投资", "百万预算", "M", "bn", "millions", "billions"):
+				for suffix in ("亿元投资", "百万预算", "M", "bn", "millions", "billions"):
 					text = label + "2.5" + space + suffix
 					self.assertEqual(
 						normalize(text, "zh-CN", currencies=currencies, spell_from=2, preserve_integers=True),

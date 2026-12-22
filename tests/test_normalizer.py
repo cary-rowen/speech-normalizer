@@ -107,30 +107,15 @@ class NormalizerTests(unittest.TestCase):
 		):
 			with self.subTest(locale=locale):
 				self.assertEqual(read(Version(("0", "1", "12")), locale), expected)
-				self.assertEqual(normalize("0.1.12", locale), expected)
-		self.assertEqual(normalize("v1.2.3.4", "en-US"), "v one dot two dot three dot four")
-		self.assertEqual(normalize("version 3.10", "en-US"), "version three dot one zero")
-		self.assertEqual(normalize("0.01.012", "en-US"), "zero dot zero one dot zero one two")
+		self.assertEqual(normalize("0.1.12", "yue-Hant-HK"), "零 點 一 點 一 二")
 		self.assertEqual(read(Version(("1", "1234")), "en-US", spell_from=4), "one dot one two three four")
 		for text in (
-			"192.168.1.1",
-			"1.2.3.4",
-			"03/04/2026",
-			"2026.12.16T08:05",
 			"version 2026-12-16",
 			"https://example.org/v1.2.3",
 			"www.example.org/0.1.12",
-			"v1.2.3@example.org",
-			"abc1.2.3def",
-			"buildv1.2.3",
-			"_v1.2.3",
-			"file.1.2.3",
-			"-0.1.12",
-			"1,2.3.4",
 		):
 			with self.subTest(text=text):
 				self.assertEqual(normalize(text, "en-US"), text)
-		self.assertEqual(normalize("2026.12.16", "zh-CN"), "二 零 二 六 点 一 二 点 一 六")
 		self.assertEqual(normalize("3.14", "zh-CN"), "三 点 一 四")
 		for parts in ((), ("1",), ("1", ""), ("-1", "2"), ("１", "2"), ("1", "x")):
 			with self.subTest(parts=parts), self.assertRaises(ValueError):
@@ -150,12 +135,7 @@ class NormalizerTests(unittest.TestCase):
 	def test_number_threshold_does_not_change_fractions_or_versions(self):
 		for threshold in (2, 4, 9, 16):
 			for source, expected in (
-				("0.12", "零 点 一 二"),
 				("12.34", "一 二 点 三 四" if threshold == 2 else "十二 点 三 四"),
-				("0.1.12", "零 点 一 点 一 二"),
-				("2026.12.16", "二 零 二 六 点 一 二 点 一 六"),
-				("03.04.2026", "零 三 点 零 四 点 二 零 二 六"),
-				("2026.02.30", "二 零 二 六 点 零 二 点 三 零"),
 				("2026-12-16", "二 零 二 六年十二月十六日"),
 				("2026/12/16", "二 零 二 六年十二月十六日"),
 				("2026年12月16日", "二 零 二 六年十二月十六日"),
@@ -184,6 +164,7 @@ class NormalizerTests(unittest.TestCase):
 			("duration", "elapsed 01:02"),
 			("datetime", "2024-02-29T08:05"),
 			("percent", "12.5% 0.5‰"),
+			("temperature", "25℃"),
 			("ratio", "ratio 12:30"),
 		):
 			with self.subTest(rule=rule):

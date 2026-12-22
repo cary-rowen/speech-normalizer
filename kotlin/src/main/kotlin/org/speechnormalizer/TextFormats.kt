@@ -1,5 +1,6 @@
 package org.speechnormalizer
 
+import java.math.BigDecimal
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.util.Locale
@@ -10,6 +11,8 @@ import java.util.regex.Pattern
 object TextFormats {
 	private val tokens by lazy { Pattern.compile(TextGrammar.tokens) }
 	private val numberPattern by lazy { Regex(TextGrammar.number) }
+	private val percentRangePattern by lazy { Regex(TextGrammar.percentRange) }
+	private val numberRangePattern by lazy { Regex(TextGrammar.numberRange) }
 	private val versionContext by lazy { Regex(TextGrammar.versionContext) }
 	private val durationContext by lazy { Regex(TextGrammar.durationContext) }
 	private val ratioContext by lazy { Regex(TextGrammar.ratioContext) }
@@ -18,6 +21,10 @@ object TextFormats {
 	private val clockSeparators by lazy { Regex("[点點时時分秒]") }
 	private val ratioPattern by lazy { Regex("[0-9]+[ \\t]*:[ \\t]*[0-9]+") }
 	private val scaleSuffix by lazy { Pattern.compile(TextGrammar.scaleSuffix) }
+	private val englishScale by lazy { Pattern.compile(TextGrammar.englishScale) }
+	private val percentChainNext by lazy { Pattern.compile(TextGrammar.percentChainNext) }
+	private val percentChainUnit by lazy { Pattern.compile(TextGrammar.percentChainUnit) }
+	private val rangeTail by lazy { Pattern.compile(TextGrammar.rangeTail) }
 	private val semanticTail by lazy { Pattern.compile(TextGrammar.semanticTail) }
 	private val versionTail by lazy { Pattern.compile(TextGrammar.versionTail) }
 	private val quantityTail by lazy { Pattern.compile(TextGrammar.quantityTail) }
@@ -84,6 +91,9 @@ object TextFormats {
 	private data class QuantityValue(val amount: String, val unit: String) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.normalizedQuantity(amount, unit)
 	}
+	private data class RangeNumberValue(val raw: String) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.normalizedNumber(raw, false)
+	}
 	private data class RatioValue(val left: String, val right: String) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.ratio(left, right)
 	}
@@ -140,10 +150,21 @@ object TextFormats {
 				val first = text.getOrNull(next) ?: return null
 				if (!first.isLetter()) return null
 			}
+			if (pattern == englishScale) {
+				var next = start
+				while (next < text.length && horizontal(text.codePointAt(next))) next += Character.charCount(text.codePointAt(next))
+				val first = text.getOrNull(next) ?: return null
+				if (!asciiLetter(first.code)) return null
+			}
 			if (pattern == dataUnit && (start == text.length || !text[start].isLetter())) return null
 			val context = contexts.getOrPut(pattern) { pattern.matcher(text).useTransparentBounds(true).useAnchoringBounds(false) }
 			context.region(start, text.length)
 			return if (context.lookingAt()) context.end() else null
+		}
+		fun hasRangeSepAhead(start: Int): Boolean {
+			var pos = start
+			while (pos < text.length && horizontal(text.codePointAt(pos))) pos += Character.charCount(text.codePointAt(pos))
+			return pos < text.length && text[pos] in "-－−–—~～"
 		}
 		val result = ArrayList<Match>()
 		val matcher = tokens.matcher(text)
@@ -158,17 +179,18 @@ object TextFormats {
 		}
 		var quantityProtectedUntil = 0
 		var versionProtectedUntil = 0
+		var percentChainCheckedUntil = 0
 		var search = nextCandidate(0)
 		while (search < text.length && matcher.find(search)) {
 			val start = matcher.start()
-			val end = matcher.end()
+			var end = matcher.end()
 			// Named-group lookup crosses JNI on Android; generated indices preserve the same capture layout.
-			val kind = TextGrammar.groups.first { matcher.start(it.second) >= 0 }.first.let { if (it == "unicodenumber") "number" else it }
+			var kind = TextGrammar.groups.first { matcher.start(it.second) >= 0 }.first.let { if (it == "unicodenumber") "number" else it }
 			if (kind == "space" || kind == "newline" || kind == "plain") {
 				search = nextCandidate(matcher.end())
 				continue
 			}
-			val raw = matcher.group()
+			var raw = matcher.group()
 			if (kind == "protected") {
 				if (start < quantityProtectedUntil) {
 					val slash = slashNumeric.matcher(raw)
@@ -182,17 +204,64 @@ object TextFormats {
 			}
 			val inQuantityChain = start < quantityProtectedUntil
 			val inVersionChain = start < versionProtectedUntil
-			val numeric = kind in listOf("integer", "number", "percent", "temperature")
-			val tail = if (kind in listOf("percent", "temperature", "time", "duration") || inQuantityChain && numeric)
-				at(quantityTail, end) else null
+			var inProtectedRange = inQuantityChain || inVersionChain
+			if (!inProtectedRange && kind == "numberrange" && '.' in raw && '-' in raw &&
+				versionContext.containsMatchIn(context(text, start))) {
+				val parts = numberRangePattern.matchEntire(raw)
+				if (parts != null && parts.groupValues[2] == "-" && '.' in parts.groupValues[1] &&
+					'.' !in parts.groupValues[3] && '．' !in parts.groupValues[3] && version(parts.groupValues[1], true) != null) {
+					// Version suffixes resume at the hyphen under the ordinary number policy.
+					raw = parts.groupValues[1]
+					end = start + raw.length
+					kind = "number"
+				}
+			}
+			val tail = when (kind) {
+				"percent", "percentrange", "temperature", "time", "duration", "numberrange" -> at(quantityTail, end)
+				"integer", "number" -> if (inQuantityChain) at(quantityTail, end) else null
+				else -> null
+			}
 			if (tail != null) quantityProtectedUntil = maxOf(quantityProtectedUntil, tail)
-			var value = if (inQuantityChain || inVersionChain) null else if (kind == "integer") NumberValue(raw)
+			val trailingRange = if (kind == "numberrange" && end < text.length && text[end] in ":：点點时時年月")
+				at(rangeTail, end) else null
+			if (trailingRange != null) quantityProtectedUntil = maxOf(quantityProtectedUntil, trailingRange)
+			if (!inProtectedRange && kind == "number" && end >= percentChainCheckedUntil && hasRangeSepAhead(end)) {
+				var cursor = end
+				var steps = 0
+				while (true) {
+					val nextEnd = at(percentChainNext, cursor) ?: break
+					cursor = nextEnd
+					steps++
+				}
+				if (cursor > percentChainCheckedUntil) percentChainCheckedUntil = cursor
+				if (steps > 0) {
+					val unitEnd = at(percentChainUnit, cursor)
+					if (unitEnd != null) {
+						quantityProtectedUntil = maxOf(quantityProtectedUntil, unitEnd)
+						inProtectedRange = true
+					}
+				}
+			}
+			var value = if (inProtectedRange) null else if (kind == "integer") NumberValue(raw)
 				else parse(kind, raw, context(text, start), currencies)
 			val left = before(text, start)
 			val right = after(text, end)
 			var boundary = start
-			while (boundary > 0 && horizontal(text.codePointBefore(boundary))) boundary -= Character.charCount(text.codePointBefore(boundary))
-			val preceding = before(text, boundary)
+			val preceding = if (kind == "integer") -1 else {
+				while (boundary > 0 && horizontal(text.codePointBefore(boundary))) boundary -= Character.charCount(text.codePointBefore(boundary))
+				before(text, boundary)
+			}
+			var afterBoundary = end
+			val following = if (kind == "numberrange" || kind == "percentrange") {
+				while (afterBoundary < text.length && horizontal(text.codePointAt(afterBoundary))) afterBoundary += Character.charCount(text.codePointAt(afterBoundary))
+				after(text, afterBoundary)
+			} else -1
+			val pendingRange = if (contains("-－−–—~～", following)) {
+				var tailStart = afterBoundary + 1
+				while (tailStart < text.length && horizontal(text.codePointAt(tailStart))) tailStart += Character.charCount(text.codePointAt(tailStart))
+				tailStart == text.length || contains(")]}）］｝】〉》」』，。；！？,;!?", after(text, tailStart)) ||
+					following != '—'.code && contains("\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029", after(text, tailStart))
+			} else false
 			if (kind == "money" && at(moneyTail, end) != null) value = null
 			if (value is NumberValue || value is VersionValue) {
 				val versionPrefix = value is VersionValue && contains("vV", left) &&
@@ -203,7 +272,24 @@ object TextFormats {
 				else if (contains(".．/\\@%％‰$¥￥€£", left) || contains("@%％‰", right)) value = null
 				else if (contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1))) value = null
 				else if (value is NumberValue && (at(scaleSuffix, end) != null || at(meridiemTail, end) != null)) value = null
+			} else if (kind == "numberrange" && value != null) {
+				val unitEnd = at(dataUnit, end)
+				val data = !contains("/\\", left) && unitEnd != null && text.substring(end, unitEnd).all { it.code < 128 }
+				if (asciiLetter(left) || left == 95 || (asciiLetter(right) || right == 95) && !data) value = null
+				else if (contains(".．/\\@%％‰$¥￥€£℃℉", left) || contains("@%％‰\\℃℉-－−–~～", right)) value = null
+				else if (contains(".．", right) && end + 1 < text.length && (word(after(text, end + 1)) || after(text, end + 1) == 95)) value = null
+				else if (trailingRange != null) value = null
+				else if (contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1))) value = null
+				else if (tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*%％‰℃℉", following)) value = null
+				else if (pendingRange) value = null
+				else if (at(scaleSuffix, end) != null || at(englishScale, end) != null || at(meridiemTail, end) != null) value = null
 			} else if (value != null && kind != "money" && (asciiLetter(left) || left == 95 || asciiLetter(right) || right == 95)) value = null
+			if (kind == "percentrange" && value != null && (
+				tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*", following) ||
+				(pendingRange) ||
+				contains(".．$¥￥€£", left) || contains("℃℉-－−–~～", right) ||
+				(contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1)))
+			)) value = null
 			if ((value is TimeValue || value is DurationValue || value is RatioValue || value is DateTimeValue) &&
 				(tail != null || at(semanticTail, end) != null || contains(".．/\\@", left))) value = null
 			if ((value is TimeValue || value is DurationValue) && contains("-+－＋−–—~～", preceding)) value = null
@@ -235,7 +321,18 @@ object TextFormats {
 			if (raw.first() in "+＋-－−" && ((word(left) || contains("_+＋-－−%％‰℃℉", left)) && !temperatureSign ||
 				contains("%％‰℃℉", preceding))) value = null
 			// Match the hosts' conservative Unicode-number policy; monetary widths have an explicit grammar.
-			if (kind != "money" && (raw.codePoints().anyMatch { Character.isDigit(it) && it !in 48..57 } || raw.any { it in "．，／－＋−–—" })) value = null
+			if (value != null) {
+				if (kind == "percentrange") {
+					val parts = percentRangePattern.matchEntire(raw)
+					val firstUnit = parts?.groups?.get(2)?.value?.trim { horizontal(it.code) }
+					val lastUnit = parts?.groupValues?.get(5)?.trim { horizontal(it.code) }
+					if (parts == null || unsupportedUnicode(parts.groupValues[1]) || unsupportedUnicode(parts.groupValues[4]) ||
+						(firstUnit != null && firstUnit != lastUnit)) value = null
+				} else if (kind == "numberrange") {
+					val parts = numberRangePattern.matchEntire(raw)
+					if (parts == null || unsupportedUnicode(parts.groupValues[1]) || unsupportedUnicode(parts.groupValues[3])) value = null
+				} else if (kind != "money" && unsupportedUnicode(raw)) value = null
+			}
 			// Ordinary integers remain the host's digit-threshold fallback.
 			if (!includeIntegers && value is NumberValue && '.' !in value.raw) {
 				search = nextCandidate(end)
@@ -247,6 +344,60 @@ object TextFormats {
 		return result
 	}
 
+	private fun unsupportedUnicode(raw: String): Boolean {
+		var index = 0
+		while (index < raw.length) {
+			val cp = raw.codePointAt(index)
+			if (cp >= 128 && (Character.isDigit(cp) || contains("．，／－＋−–—", cp))) return true
+			index += Character.charCount(cp)
+		}
+		return false
+	}
+
+	private fun validRangeSeparator(sepRaw: String, first: String, last: String): Boolean {
+		val sep = sepRaw.trim { horizontal(it.code) }
+		if (sep == "-") return sepRaw == "-" && first.first() !in "+-" && last.first() !in "+-"
+		return sep in listOf("–", "—", "~", "～")
+	}
+
+	private fun rangeEndpoint(raw: String): String? {
+		val text = Money.ascii(raw)
+		if (text.length > 4300 || !numberPattern.matches(text)) return null
+		val whole = text.removePrefix("-").removePrefix("+").substringBefore('.').replace(",", "")
+		if (whole.length > 1 && whole.startsWith('0')) return null
+		return text
+	}
+
+	private fun validRangeOrder(sepRaw: String, first: String, last: String): Boolean {
+		val cmp = BigDecimal(first.replace(",", "")).compareTo(BigDecimal(last.replace(",", "")))
+		return if (sepRaw == "-") cmp < 0 else cmp != 0
+	}
+
+	private fun parsePercentRange(raw: String): RangeValue? {
+		val match = percentRangePattern.matchEntire(raw) ?: return null
+		val first = rangeEndpoint(match.groupValues[1]) ?: return null
+		val firstUnitRaw = match.groups[2]?.value
+		val sepRaw = match.groupValues[3]
+		val last = rangeEndpoint(match.groupValues[4]) ?: return null
+		val lastUnitRaw = match.groupValues[5]
+		if (!validRangeSeparator(sepRaw, first, last)) return null
+		val lastUnit = Money.ascii(lastUnitRaw.trim { horizontal(it.code) })
+		if (firstUnitRaw != null && Money.ascii(firstUnitRaw.trim { horizontal(it.code) }) != lastUnit) return null
+		if (!validRangeOrder(sepRaw, first, last)) return null
+		return RangeValue(QuantityValue(first, lastUnit), QuantityValue(last, lastUnit))
+	}
+
+	private fun parseNumberRange(raw: String, preceding: String): RangeValue? {
+		val match = numberRangePattern.matchEntire(raw) ?: return null
+		val first = rangeEndpoint(match.groupValues[1]) ?: return null
+		val sepRaw = match.groupValues[2]
+		val last = rangeEndpoint(match.groupValues[3]) ?: return null
+		if (!validRangeSeparator(sepRaw, first, last)) return null
+		if (('.' in first || '.' in last) && versionContext.containsMatchIn(preceding)) return null
+		if (!validRangeOrder(sepRaw, first, last)) return null
+		return RangeValue(RangeNumberValue(first), RangeNumberValue(last))
+	}
+
 	private fun version(raw: String, explicit: Boolean = false): VersionValue? {
 		val parts = raw.split('.')
 		if (parts.size < (if (explicit) 2 else 3) || parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
@@ -255,6 +406,8 @@ object TextFormats {
 	}
 
 	private fun parse(kind: String, original: String, preceding: String, currencies: Map<String, String>): Value? {
+		if (kind == "percentrange") return parsePercentRange(original)
+		if (kind == "numberrange") return parseNumberRange(original, preceding)
 		val raw = Money.ascii(original)
 		if (kind in listOf("number", "date") && '.' in raw && versionContext.containsMatchIn(preceding)) return version(raw, true)
 		if (kind == "number") return if (numberPattern.matches(raw)) NumberValue(raw) else version(raw)

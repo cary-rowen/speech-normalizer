@@ -16,9 +16,13 @@ This directory holds the Python `unittest` suite, language reading corpora (`cas
 | `test_money_boundaries.py` | Malformed money tails, punctuation/newline boundaries, Unicode spaces, scales and qualifiers |
 | `test_clock_date_validation.py` | Clock/duration tails, timezone validation, calendar signs, address labels and exhaustive clock/calendar grids |
 | `test_quantity_and_version_boundaries.py` | Quantity/percent operator chains, version ranges, grouping zeros and punctuation separation |
+| `test_ranges.py` | Percentage/per-mille and plain number ranges, explicit `Pair` readings, telephone protection, ambiguity fallback and offsets |
 | `test_rule_parity.py` | Generator freshness (`--check`), independent `rules-contract.tsv` expectations, `Temperature` validation and `rules-parity.tsv` verification |
 | `test_performance.py` | Coarse linear-time / non-backtracking guards for pathological whitespace and repeated chains |
+| `test_distribution.py` | Package-index integrity, immutable releases, checksum validation and documented version coordinates |
 | `test_documentation.py` | Standard `doctest` verification of Python examples in `README.md` and `docs/integration.md` |
+
+For verifying built wheels and Maven artifacts independently of source checkouts, see [tests/consumers/README.md](consumers/README.md).
 
 ### Kotlin/JVM (`kotlin/src/test/kotlin/org/speechnormalizer/`)
 
@@ -30,6 +34,7 @@ This directory holds the Python `unittest` suite, language reading corpora (`cas
 | `MoneyBoundariesTest` | Malformed money tails, punctuation/newline separation and Unicode money boundaries |
 | `ClockAndDateValidationTest` | Clock/duration tails, timezone/date validation, word/identifier boundaries and exhaustive clock/calendar grids |
 | `QuantityAndVersionBoundariesTest` | Quantity/percent chains, version ranges, mixed-width tokens, fullwidth percent and extreme quantities |
+| `RangesTest` | Percentage/per-mille and plain number ranges, telephone protection, ambiguity fallback and UTF-16 offsets |
 | `RuleParityTest` | Independent `rules-contract.tsv` expectations and exact `rules-parity.tsv` parity against Python host policy |
 | `PerformanceTest` | Coarse timeout-guarded backtracking and bounded-context checks |
 
@@ -87,13 +92,13 @@ Language-specific JSON arrays (`en.json`, `zh.json`, `yue.json`) consumed by `te
 | `fallback.tsv` | Handwritten | `spell_from`, `input` (expected unchanged, including wrapped punctuation) | Python `test_engine_fallback.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |
 | `invalid-clocks.txt` | Handwritten | One `input` per line (expected unchanged, including wrapped punctuation) | Python `test_boundaries.py`, Kotlin `SharedCorporaTest` |
 | `kotlin-money-widths.tsv` | Handwritten | `unicode_input`, `ascii_equivalent` (expected to render identically across thresholds 2, 4, 9) | Kotlin `SharedCorporaTest`; `unicode_input` seeded into `sync_rule_fixtures.py` |
-| `kotlin-readings.tsv` | Handwritten | `spell_from`, `input`, `zh-CN expected`, `en-US expected` | Kotlin `SharedCorporaTest` (skips `1234..５`, where plain integer spelling belongs to the host); `input` seeded into `sync_rule_fixtures.py` |
-| `kotlin-fallback.txt` | Handwritten | One `input` per line (Unicode/mixed-width/malformed inputs expected unchanged under host policy) | Input pool for `sync_rule_fixtures.py` (frozen into `rules-parity.tsv`) |
+| `kotlin-readings.tsv` | Handwritten | `spell_from`, `input`, `zh-CN expected`, `en-US expected` | Kotlin `SharedCorporaTest` (`TextFormats.normalize`); `input` seeded into `sync_rule_fixtures.py` |
+| `kotlin-fallback.txt` | Handwritten | One `input` per line (Unicode/mixed-width/malformed inputs expected unchanged under host policy) | Python `test_engine_fallback.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |
 | `rules-parity.tsv` | **Generated** | `spell_from`, `base64(input)`, `base64(zh-CN output)`, `base64(en-US output)` (UTF-8 strings Base64-encoded to preserve tabs and newlines) | Python `test_rule_parity.py`, Kotlin `RuleParityTest`, freshness verified by `tools/sync_rule_fixtures.py --check` |
 
 ## Handwritten expectations vs. generated parity
 
-Handwritten fixtures (`rules-contract.tsv`, `money.tsv`, `versions.tsv`, `decimals.tsv`, `fallback.tsv`, `invalid-clocks.txt`, `kotlin-money-widths.tsv`, `kotlin-readings.tsv`, `kotlin-fallback.txt`, and `tests/cases/*.json`) define what the library *should* say. Both Python and Kotlin independently assert `rules-contract.tsv` (and the other shared corpora) directly against those human-reviewed expectations.
+Handwritten fixtures (the corpora above and `tests/cases/*.json`) define what the library *should* say; Python and Kotlin assert them directly against those human-reviewed expectations.
 
 `rules-parity.tsv` is generated from Python by `tools/sync_rule_fixtures.py`. It checks that Python and Kotlin produce byte-for-byte identical outputs for the recorded inputs, languages (`zh-CN`, `en-US`), and thresholds (`2`, `4`, `9`, `17`), but does not independently establish that a reading is right. When changing a rule, update handwritten expectations first, regenerate `rules-parity.tsv`, and review the diff carefully before committing.
 

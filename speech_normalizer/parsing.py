@@ -1,14 +1,25 @@
 """Validate recognized expressions without choosing a spoken language."""
 
 from collections.abc import Mapping
+from decimal import Decimal
 import re
 
 from .money import parse_money, SPACE_POSSESSIVE
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Number, Percent, Ratio, Temperature, Time, Value, Version
+from .values import Date, DateTime, Duration, Number, Pair, Percent, Ratio, Temperature, Time, Value, Version
 
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
-_VERSION = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?ai:version|build|release|v))[ :：]*$")
+PERCENT_RANGE_PARTS = re.compile(
+	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))({SPACE_POSSESSIVE}[%％‰])?"
+	rf"({SPACE_POSSESSIVE}[-－−–—~～]{SPACE_POSSESSIVE})"
+	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))({SPACE_POSSESSIVE}[%％‰])"
+)
+NUMBER_RANGE_PARTS = re.compile(
+	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))"
+	rf"({SPACE_POSSESSIVE}[-－−–—~～]{SPACE_POSSESSIVE})"
+	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))"
+)
+VERSION_CONTEXT = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?ai:version|build|release|v))[ :：]*$")
 _DURATION = re.compile(
 	rf"(?:时长|時長|用时|用時|耗时|耗時|剩余(?:时间)?|剩餘(?:時間)?|已播放|倒计时|倒計時|播放进度|播放進度|(?<![A-Za-z0-9_])(?ai:duration|elapsed|remaining|countdown))[ :：]*{SPACE_POSSESSIVE}$"
 )
@@ -30,7 +41,7 @@ def parse_version(raw: str, *, explicit: bool = False) -> Version | None:
 
 
 def parse_date(raw: str, *, before: str = "") -> Date | None:
-	if before and _VERSION.search(before):
+	if before and VERSION_CONTEXT.search(before):
 		return None
 	raw = ascii_digits(raw)
 	labeled = "年" in raw or "月" in raw
@@ -115,10 +126,73 @@ def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
 		return None
 
 
+def _valid_range_separator(sep_raw: str, first: str, last: str) -> bool:
+	sep = sep_raw.strip()
+	if sep == "-":
+		return sep_raw == "-" and first[0] not in "+-" and last[0] not in "+-"
+	return sep in ("–", "—", "~", "～")
+
+
+def _range_endpoint(raw: str) -> str | None:
+	text = ascii_digits(raw)
+	if len(text) > 4300 or not _NUMBER.fullmatch(text):
+		return None
+	whole = text.lstrip("+-").partition(".")[0].replace(",", "")
+	if len(whole) > 1 and whole.startswith("0"):
+		return None
+	return text
+
+
+def _valid_range_order(sep_raw: str, first: str, last: str) -> bool:
+	first_num = Decimal(first.replace(",", ""))
+	last_num = Decimal(last.replace(",", ""))
+	if sep_raw == "-":
+		return first_num < last_num
+	return first_num != last_num
+
+
+def parse_percent_range(raw: str) -> Pair | None:
+	match = PERCENT_RANGE_PARTS.fullmatch(raw)
+	if match is None:
+		return None
+	first_raw, first_unit_raw, sep_raw, last_raw, last_unit_raw = match.groups()
+	first = _range_endpoint(first_raw)
+	last = _range_endpoint(last_raw)
+	if first is None or last is None or not _valid_range_separator(sep_raw, first, last):
+		return None
+	last_unit = ascii_digits(last_unit_raw.strip())
+	if first_unit_raw is not None and ascii_digits(first_unit_raw.strip()) != last_unit:
+		return None
+	if not _valid_range_order(sep_raw, first, last):
+		return None
+	per_mille = last_unit == "‰"
+	return Pair(Percent(first, per_mille), Percent(last, per_mille), "to")
+
+
+def parse_number_range(raw: str, *, before: str = "") -> Pair | None:
+	match = NUMBER_RANGE_PARTS.fullmatch(raw)
+	if match is None:
+		return None
+	first_raw, sep_raw, last_raw = match.groups()
+	first = _range_endpoint(first_raw)
+	last = _range_endpoint(last_raw)
+	if first is None or last is None or not _valid_range_separator(sep_raw, first, last):
+		return None
+	if before and ("." in first or "." in last) and VERSION_CONTEXT.search(before):
+		return None
+	if not _valid_range_order(sep_raw, first, last):
+		return None
+	return Pair(Number(first), Number(last), "to")
+
+
 def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Value | None:
 	original = raw
+	if kind == "percent_range":
+		return parse_percent_range(original)
+	if kind == "number_range":
+		return parse_number_range(original, before=before)
 	raw = ascii_digits(raw)
-	if kind in ("number", "date") and "." in raw and _VERSION.search(before):
+	if kind in ("number", "date") and "." in raw and VERSION_CONTEXT.search(before):
 		return parse_version(raw, explicit=True)
 	if kind == "number":
 		return Number(original) if raw.isdecimal() or _NUMBER.fullmatch(raw) else parse_version(raw)

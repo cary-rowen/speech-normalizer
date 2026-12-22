@@ -134,8 +134,8 @@ class Ratio:
 class Pair:
 	"""Two explicit semantic values joined by a to/of relation."""
 
-	first: Time | Duration | Money
-	second: Time | Duration | Money
+	first: Time | Duration | Money | Percent | Number
+	second: Time | Duration | Money | Percent | Number
 	relation: Literal["to", "of"]
 
 
