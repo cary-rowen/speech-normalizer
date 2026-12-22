@@ -33,16 +33,16 @@ _RANGE_TAIL = re.compile(
 	r"(?:[:：]\d++(?:[:：]\d++)*+|[点點时時]\d++分(?:\d++(?:[.．]\d++)?秒)?|月\d++(?:日|[号號](?![\u3400-\u9fff\uf900-\ufaff]))|年\d++月(?:\d++(?:日|[号號](?![\u3400-\u9fff\uf900-\ufaff])))?)"
 )
 _SEMANTIC_TAIL = re.compile(
-	rf"(?:[.,．][.．]?\d|{SPACE_POSSESSIVE}(?:[:：/／\\+＋－–—−~-]{SPACE_POSSESSIVE}\d|[:：～]|[%％‰℃℉$¥￥€£]|[^\W\d_]))"
+	rf"(?:[.,．][.．]?\d|{SPACE_POSSESSIVE}(?:[:：/／\\+＋－–—−~-]{SPACE_POSSESSIVE}\d|[:：～]|[%％‰°℃℉$¥￥€£]|[^\W\d_]))"
 )
 _MONEY_TAIL = re.compile(INVALID_TAIL)
 _VERSION_TAIL = re.compile(
 	rf"{SPACE_POSSESSIVE}[-+＋－−–—~～]{SPACE_POSSESSIVE}(?:[vV][ :：]*+)?\d++(?:[.．]\d++)++"
 )
 _PERCENT_TAIL = re.compile(
-	rf"(?:{SPACE_POSSESSIVE}[%％‰℃℉])?(?:[\\@#]|[.．][.．]?\d|{SPACE_POSSESSIVE}[/／+＋\-－−–—~～](?:{SPACE_POSSESSIVE}[+＋\-－−–—])*+{SPACE_POSSESSIVE}[.．]?\d)"
+	rf"(?:{SPACE_POSSESSIVE}[%％‰°℃℉])?(?:[\\@#]|[.．][.．]?\d|{SPACE_POSSESSIVE}[/／+＋\-－−–—~～](?:{SPACE_POSSESSIVE}[+＋\-－−–—])*+{SPACE_POSSESSIVE}[.．]?\d)"
 )
-_SLASH_OPERAND = r"[+＋\-－−–—]?[.．]?\d++(?:[.,．]\d++)*+[%％‰℃℉]?"
+_SLASH_OPERAND = r"[+＋\-－−–—]?[.．]?\d++(?:[.,．]\d++)*+[%％‰°℃℉]?"
 _SLASH_NUMERIC = re.compile(
 	rf"/{_SLASH_OPERAND}(?:[+＋\-－−–—/／~～]++{_SLASH_OPERAND})*+(?P<pending>[+＋\-－−–—/／~～]++)?"
 )
@@ -270,7 +270,7 @@ def scan(
 				while boundary and _is_horizontal_space(text[boundary - 1]):
 					boundary -= 1
 				preceding = text[boundary - 1 : boundary] if boundary else ""
-			if kind in ("number_range", "percent_range"):
+			if kind in ("number_range", "percent_range") or kind == "temperature" and raw.endswith("°"):
 				after_boundary = end
 				while after_boundary < len(text) and _is_horizontal_space(text[after_boundary]):
 					after_boundary += 1
@@ -328,8 +328,8 @@ def scan(
 						and (right.isascii() and right.isalpha() or right == "_")
 						and not (left not in ("/", "\\") and _DATA_UNIT.match(text, end))
 					)
-					or (left and left in ".．/\\@%％‰$¥￥€£℃℉")
-					or (right and right in "@%％‰\\℃℉-－−–~～")
+					or (left and left in ".．/\\@%％‰$¥￥€£°℃℉")
+					or (right and right in "@%％‰\\°℃℉-－−–~～")
 					or (
 						right in (".", "．")
 						and end + 1 < len(text)
@@ -339,7 +339,7 @@ def scan(
 					or (left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal())
 					or percent_tail
 					or (preceding and preceding in "+-－−＋–—~～/／*×÷=")
-					or (following and following in "=×÷*%％‰℃℉")
+					or (following and following in "=×÷*%％‰°℃℉")
 					or pending_range
 					or _SCALE_SUFFIX.match(text, end)
 					or _ENGLISH_SCALE.match(text, end)
@@ -362,7 +362,7 @@ def scan(
 					or pending_range
 					or (left and left in ".．$¥￥€£")
 					or (left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal())
-					or (right and right in "℃℉-－−–~～")
+					or (right and right in "°℃℉-－−–~～")
 				)
 			):
 				value = None
@@ -446,18 +446,34 @@ def scan(
 				and (left in ("@", "%", "％", "‰", "/", "\\") or right in ("@", "%", "％", "‰", "\\"))
 			):
 				value = None
+			# A separated unit symbol is ambiguous; a following word is ordinary prose.
+			if kind == "temperature" and raw.endswith("°"):
+				next_char = text[after_boundary + 1 : after_boundary + 2]
+				if (
+					preceding
+					and (preceding in "*×÷^=°" or preceding.isalnum() and not preceding.isalpha())
+					or following
+					and (
+						"A" <= following <= "Z"
+						and not (next_char.isascii() and (next_char.isalnum() or next_char == "_"))
+						or following == "_"
+						or following.isalnum()
+						and not following.isalpha()
+						or following in "/／\\%％‰°℃℉+＋-－−–—~～*×÷^="
+					)
+				):
+					value = None
 			temperature_sign = (
 				kind == "temperature"
-				and left.isalnum()
-				and not left.isdecimal()
+				and left.isalpha()
 				and not (left == "度" and start > 1 and text[start - 2].isdecimal())
 			)
 			if raw[0] in "+＋-－−" and (
 				left
-				and (left.isalnum() or left in "_+＋-－−%％‰℃℉")
+				and (left.isalnum() or left in "_+＋-－−%％‰°℃℉")
 				and not temperature_sign
 				or preceding
-				and preceding in "%％‰℃℉"
+				and preceding in "%％‰°℃℉"
 			):
 				value = None
 			if preserve_unicode_numbers and value is not None:

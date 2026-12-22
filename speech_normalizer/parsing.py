@@ -238,6 +238,6 @@ def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Va
 		return Percent(amount, raw[-1] == "‰") if _NUMBER.fullmatch(amount) else None
 	if kind == "temperature":
 		amount = raw[:-1].rstrip()
-		if raw[-1] in ("℃", "℉") and _NUMBER.fullmatch(amount):
-			return Temperature(amount, "℃" if raw[-1] == "℃" else "℉")
+		if raw[-1] in ("°", "℃", "℉") and _NUMBER.fullmatch(amount):
+			return Temperature(amount, "°" if raw[-1] == "°" else "℃" if raw[-1] == "℃" else "℉")
 	return None

@@ -5,16 +5,16 @@
 Install a pinned wheel from the public index:
 
 ```sh
-python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.3
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.4
 ```
 
 For a requirements file that also uses PyPI dependencies, use a direct wheel URL without changing its package index:
 
 ```text
-speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.3/speech_normalizer-0.1.3-py3-none-any.whl
+speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.4/speech_normalizer-0.1.4-py3-none-any.whl
 ```
 
-No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.3.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
+No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.4.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
 
 Source installations remain supported: `python -m pip install .`, or a Git dependency pinned to a full commit hash.
 
@@ -130,7 +130,7 @@ dependencyResolutionManagement {
 Add the dependency inside the consuming module's `dependencies` block:
 
 ```kotlin
-implementation("io.github.cary-rowen:speech-normalizer:0.1.3")
+implementation("io.github.cary-rowen:speech-normalizer:0.1.4")
 ```
 
 The artifact includes Kotlin metadata and a sources JAR. It targets Java 17 and is compiled with Kotlin 2.3.20; the consumer check uses that compiler and Gradle 9.1.0. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library has no Android framework dependency. Keep the host's Java and Kotlin bytecode targets aligned at 17.

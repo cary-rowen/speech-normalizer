@@ -144,6 +144,8 @@ class NumberWords(private val chinese: Boolean) {
 			"%", "‰" -> if (chinese) (if (number.startsWith('-')) "负" else if (number.startsWith('+')) "正" else "") +
 				(if (unit == "%") "百分之" else "千分之") + decimal(number.removePrefix("-").removePrefix("+"))
 				else spoken + if (unit == "%") " percent" else " per mille"
+			"°" -> spoken + if (chinese) "度"
+				else if (BigDecimal(number).abs().compareTo(BigDecimal.ONE) == 0) " degree" else " degrees"
 			"℃", "℉" -> if (chinese) (if (number.startsWith('-')) "零下" + decimal(number.substring(1)) else spoken) +
 				(if (unit == "℃") "摄氏度" else "华氏度")
 				else spoken + (if (BigDecimal(number).abs().compareTo(BigDecimal.ONE) == 0) " degree " else " degrees ") +
@@ -250,6 +252,8 @@ class NumberWords(private val chinese: Boolean) {
 		return when (unit) {
 			"%", "‰" -> if (chinese) sign + (if (unit == "%") "百分之" else "千分之") + normalizedNumber(unsigned)
 				else sign + normalizedNumber(unsigned) + if (unit == "%") " percent" else " per mille"
+			"°" -> sign + normalizedNumber(unsigned) + if (chinese) "度"
+				else if (BigDecimal(unsigned).compareTo(BigDecimal.ONE) == 0) " degree" else " degrees"
 			"℃", "℉" -> if (chinese) (if (number.startsWith('-')) "零下" else sign) + normalizedNumber(unsigned) + if (unit == "℃") "摄氏度" else "华氏度"
 				else sign + normalizedNumber(unsigned) + (if (BigDecimal(unsigned).compareTo(BigDecimal.ONE) == 0) " degree " else " degrees ") + if (unit == "℃") "Celsius" else "Fahrenheit"
 			else -> error("Unsupported quantity")

@@ -252,7 +252,7 @@ object TextFormats {
 				before(text, boundary)
 			}
 			var afterBoundary = end
-			val following = if (kind == "numberrange" || kind == "percentrange") {
+			val following = if (kind == "numberrange" || kind == "percentrange" || kind == "temperature" && raw.endsWith('°')) {
 				while (afterBoundary < text.length && horizontal(text.codePointAt(afterBoundary))) afterBoundary += Character.charCount(text.codePointAt(afterBoundary))
 				after(text, afterBoundary)
 			} else -1
@@ -276,18 +276,18 @@ object TextFormats {
 				val unitEnd = at(dataUnit, end)
 				val data = !contains("/\\", left) && unitEnd != null && text.substring(end, unitEnd).all { it.code < 128 }
 				if (asciiLetter(left) || left == 95 || (asciiLetter(right) || right == 95) && !data) value = null
-				else if (contains(".．/\\@%％‰$¥￥€£℃℉", left) || contains("@%％‰\\℃℉-－−–~～", right)) value = null
+				else if (contains(".．/\\@%％‰$¥￥€£°℃℉", left) || contains("@%％‰\\°℃℉-－−–~～", right)) value = null
 				else if (contains(".．", right) && end + 1 < text.length && (word(after(text, end + 1)) || after(text, end + 1) == 95)) value = null
 				else if (trailingRange != null) value = null
 				else if (contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1))) value = null
-				else if (tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*%％‰℃℉", following)) value = null
+				else if (tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*%％‰°℃℉", following)) value = null
 				else if (pendingRange) value = null
 				else if (at(scaleSuffix, end) != null || at(englishScale, end) != null || at(meridiemTail, end) != null) value = null
 			} else if (value != null && kind != "money" && (asciiLetter(left) || left == 95 || asciiLetter(right) || right == 95)) value = null
 			if (kind == "percentrange" && value != null && (
 				tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*", following) ||
 				(pendingRange) ||
-				contains(".．$¥￥€£", left) || contains("℃℉-－−–~～", right) ||
+				contains(".．$¥￥€£", left) || contains("°℃℉-－−–~～", right) ||
 				(contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1)))
 			)) value = null
 			if ((value is TimeValue || value is DurationValue || value is RatioValue || value is DateTimeValue) &&
@@ -316,10 +316,15 @@ object TextFormats {
 			if (value is QuantityValue && (tail != null || contains("+-－−＋–—~～/／", preceding))) value = null
 			if (value != null && value !is NumberValue && value !is VersionValue &&
 				(contains("@%％‰/\\", left) || contains("@%％‰\\", right))) value = null
-			val temperatureSign = kind == "temperature" && word(left) && !Character.isDigit(left) &&
-				!contains("_+＋-－−%％‰℃℉", left) && !(left == '度'.code && start > 1 && Character.isDigit(before(text, start - 1)))
-			if (raw.first() in "+＋-－−" && ((word(left) || contains("_+＋-－−%％‰℃℉", left)) && !temperatureSign ||
-				contains("%％‰℃℉", preceding))) value = null
+			// A separated unit symbol is ambiguous; a following word is ordinary prose.
+			if (kind == "temperature" && raw.endsWith('°') && (contains("*×÷^=°", preceding) ||
+				word(preceding) && !Character.isLetter(preceding) ||
+				following in 65..90 && !after(text, afterBoundary + 1).let { asciiLetter(it) || it in 48..57 || it == 95 } ||
+				following == 95 || word(following) && !Character.isLetter(following) ||
+				contains("/／\\%％‰°℃℉+＋-－−–—~～*×÷^=", following))) value = null
+			val temperatureSign = kind == "temperature" && Character.isLetter(left) && !(left == '度'.code && start > 1 && Character.isDigit(before(text, start - 1)))
+			if (raw.first() in "+＋-－−" && ((word(left) || contains("_+＋-－−%％‰°℃℉", left)) && !temperatureSign ||
+				contains("%％‰°℃℉", preceding))) value = null
 			// Match the hosts' conservative Unicode-number policy; monetary widths have an explicit grammar.
 			if (value != null) {
 				if (kind == "percentrange") {

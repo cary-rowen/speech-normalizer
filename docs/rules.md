@@ -16,7 +16,7 @@ These are supported conventions, not a proof that arbitrary prose has only one m
 | Duration | `elapsed 01:30`, `耗时1时30分` | A colon alone does not establish elapsed time |
 | Date-time | `2026-03-04T08:05Z`, `2026-03-04T08:05+08:00` | Invalid dates, invalid offsets, combined ISO and AM/PM forms |
 | Percent / per mille | `12.5%`, `10％`, `0.5‰`, `3–14%`, `3-14%`, `3%–14%`, `3–14‰` | Malformed numbers, descending/equal pairs (`50%-10%`), spaced ASCII `-` (`3 - 14%`), signed ASCII `-` (`-3-14%`), mixed units (`3%–14‰`), and 3+ chains (`3–14–20%`) |
-| Temperature | `25℃`, `-3.5℃`, `1.00℉` | Bare degree signs and ambiguous ranges such as `10℃ -20℃` |
+| Temperature / degrees | `25℃`, `-3.5℃`, `1.00℉`, `-18°`, `45°` | Compound units and coordinates such as `18°C`, `45°30′`; ambiguous ranges such as `10℃ -20℃` |
 | Ratio | `ratio 3:2`, `score 2:1`, `比例3:2` | A bare colon does not distinguish a clock, ratio or citation |
 
 Time ranges (`08:00–09:30`) and elapsed/total pairs (`1:02 / 3:45`) remain unchanged. Use explicit `Pair` values to read them. The `time_range` and `progress` rule names are retained for compatibility.
@@ -52,6 +52,10 @@ Supported currencies are CNY, USD, HKD, EUR, GBP and JPY. Configure ambiguous sy
 - Unknown trailing words, scales and minor units are preserved. `¥2.5　万` is supported, while `¥2.5　万左右`, `$50 cents` and `Pay $12.50 today` remain unchanged. Whitespace alone is not sufficient to resolve these cases; punctuation or an explicit value establishes the boundary.
 - Textual ranges require independently resolved, matching currencies and ascending amounts. With different scales, both endpoints also need a unit: `5000元～1万元` is explicit; `1～2万元` and `¥5000～1万元` are not. No currency or scale is inherited from another endpoint. A hyphen is not interpreted as a range because it can mean subtraction.
 - Decimal string operations preserve precision. Fractional units follow the currency: CNY uses 元/角/分; JPY has no fractional currency unit. Excess fractional digits are read without rounding. Expanded scales discard only insignificant fractional zeros.
+
+## Degrees and temperatures
+
+A standalone amount with an optional sign followed by `°` is read as degrees: `-18°` becomes `负十八度` / `minus eighteen degrees`. The symbol alone does not specify Celsius or Fahrenheit, so no scale is inferred. This uses the existing `temperature` rule; `℃` and `℉` retain their previous readings. Recognition depends on numeric and unit boundaries, not weather labels. Degree candidates in compound units, degree/minute/second notation, identifiers, ranges, or adjacent arithmetic are left to the caller. Separate numbers outside those candidates retain the ordinary number and threshold policy. A separated single uppercase ASCII letter is conservatively treated as a possible unit symbol; longer words may follow a degree amount.
 
 ## Dates, clocks and context
 

@@ -82,6 +82,8 @@ class PerformanceTest {
 			"1 – ".repeat(10000) + "1%",
 			"1 – ".repeat(10000) + "1a",
 			"1%-".repeat(10000) + "1%",
+			"18°".repeat(10000),
+			"18°" + " ".repeat(32000) + "C",
 			"1–" + " ".repeat(32000) + "abc",
 			"1" + "0".repeat(10000) + "–" + "2" + "0".repeat(10000) + "%",
 		)
