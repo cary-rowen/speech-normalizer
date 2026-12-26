@@ -300,16 +300,11 @@ class RangeTests(unittest.TestCase):
 
 	def test_ambiguities_whole_chain_fallback_and_incomplete_expressions(self):
 		unchanged = (
-			# Descending ASCII hyphen and equal pairs
+			# Descending/equal percent ranges stay rejected whole
 			"50%-10%",
 			"50%-50%",
 			"50%–50%",
-			"10-3",
-			"10-10",
-			"10–10",
-			"0.00–0",
-			# Spaced or signed ASCII hyphen, mathematical minus, fullwidth dash
-			"3 - 14",
+			# Spaced/signed percent ranges, mathematical minus, fullwidth dash, 3+ chains
 			"3 - 14 - 20",
 			"3 - 14%",
 			"3 -14%",
@@ -319,6 +314,8 @@ class RangeTests(unittest.TestCase):
 			"3−14%",
 			"10％－20.5％",
 			"涨幅-3–14%",
+			"评分-10 - 20",
+			"10 --20",
 			# Mismatched units, mixed widths, missing unit
 			"3%–14‰",
 			"3%–14％",
@@ -338,6 +335,7 @@ class RangeTests(unittest.TestCase):
 			# Leading zeros
 			"03–14%",
 			"03–14",
+			"03 - 14",
 			# Incomplete expressions
 			"3-",
 			"3–",
@@ -354,11 +352,16 @@ class RangeTests(unittest.TestCase):
 			"3-14%-",
 			"–14%",
 			"—14%",
-			# Dates, versions, money, temperatures, scales, clocks, arithmetic
+			# Dates, versions, money, temperatures, scales, clocks, arithmetic, slash tails
 			"v1.2-1.3",
 			"version 1.2-1.3",
+			"version 1.2 - 3",
 			"1.2.3-1.4",
+			"1.2.3 - 1.2.4",
 			"50-80元/人",
+			"200-100元",
+			"100 - 20 USD",
+			"200 - 100 USD",
 			"¥531-¥699",
 			"1～2万元",
 			"3–14℃",
@@ -370,6 +373,9 @@ class RangeTests(unittest.TestCase):
 			"10–12点30分",
 			"3–12月31日",
 			"3–14.txt",
+			"100 - 200/",
+			"100 - 200/300",
+			"100 - 200/foo",
 			"x = 3-14",
 			"10%–20% + 30%",
 		)
@@ -407,12 +413,109 @@ class RangeTests(unittest.TestCase):
 			normalize("50元～80元/人", "zh-CN", preserve_integers=True, preserve_unicode_numbers=True),
 		)
 
+	def test_abstained_number_ranges_follow_plain_number_policy(self):
+		# Spaced ASCII hyphens and equal/descending pairs abstain from "to" without suppressing
+		# the plain-number threshold or decimal policy on valid endpoints.
+		for source, zh2, zh17, en2, en17 in (
+			(
+				"1000 - 2000",
+				"一 零 零 零 - 二 零 零 零",
+				"1000 - 2000",
+				"one zero zero zero - two zero zero zero",
+				"1000 - 2000",
+			),
+			(
+				"1000 -2000",
+				"一 零 零 零 -二 零 零 零",
+				"1000 -2000",
+				"one zero zero zero -two zero zero zero",
+				"1000 -2000",
+			),
+			(
+				"1000- 2000",
+				"一 零 零 零- 二 零 零 零",
+				"1000- 2000",
+				"one zero zero zero- two zero zero zero",
+				"1000- 2000",
+			),
+			("200-100", "二 零 零-一 零 零", "200-100", "two zero zero-one zero zero", "200-100"),
+			("100-100", "一 零 零-一 零 零", "100-100", "one zero zero-one zero zero", "100-100"),
+			("10-3", "一 零-3", "10-3", "one zero-3", "10-3"),
+			("10-10", "一 零-一 零", "10-10", "one zero-one zero", "10-10"),
+			("10–10", "一 零–一 零", "10–10", "one zero–one zero", "10–10"),
+			("3 - 14", "3 - 一 四", "3 - 14", "3 - one four", "3 - 14"),
+			("0.00–0", "零 点 零 零–0", "零 点 零 零–0", "zero point zero zero–0", "zero point zero zero–0"),
+			(
+				"10.5 - 20.5",
+				"一 零 点 五 - 二 零 点 五",
+				"十 点 五 - 二十 点 五",
+				"one zero point five - two zero point five",
+				"ten point five - twenty point five",
+			),
+			("-10 - 20", "负一 零 - 二 零", "-10 - 20", "minus one zero - two zero", "-10 - 20"),
+			("10 - -20", "一 零 - 负二 零", "10 - -20", "one zero - minus two zero", "10 - -20"),
+			(
+				"100 - 200MB",
+				"一 零 零 - 二 零 零MB",
+				"100 - 200MB",
+				"one zero zero - two zero zero MB",
+				"100 - 200MB",
+			),
+		):
+			with self.subTest(source=source):
+				self.assertEqual(
+					zh2,
+					normalize(
+						source, "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
+					),
+				)
+				self.assertEqual(
+					zh17,
+					normalize(
+						source, "zh-CN", spell_from=17, preserve_integers=True, preserve_unicode_numbers=True
+					),
+				)
+				self.assertEqual(
+					en2,
+					normalize(
+						source, "en-US", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
+					),
+				)
+				self.assertEqual(
+					en17,
+					normalize(
+						source, "en-US", spell_from=17, preserve_integers=True, preserve_unicode_numbers=True
+					),
+				)
+				self.assertEqual(
+					source,
+					normalize(
+						source,
+						"zh-CN",
+						spell_from=2,
+						enabled_rules=ALL_RULES - {"number"},
+						preserve_integers=True,
+						preserve_unicode_numbers=True,
+					),
+				)
+
 	def test_horizontal_spaces_preserve_subtraction(self):
 		for space in ("\t", "\u001f", "\u00a0", "\u1680", "\u2009", "\u202f", "\u205f", "\u3000"):
-			for source in (f"10.5{space}-{space}20.5", f"10.5{space}-20.5", f"3{space}-{space}14"):
+			for source, first, last in (
+				(f"10.5{space}-{space}20.5", "10.5", "20.5"),
+				(f"10.5{space}-20.5", "10.5", "20.5"),
+				(f"3{space}-{space}14", "3", "14"),
+			):
 				with self.subTest(source=source):
 					spans = list(scan(source, preserve_unicode_numbers=True))
-					self.assertEqual([(0, len(source), None)], [(s.start, s.end, s.value) for s in spans])
+					self.assertEqual(
+						[
+							(0, len(first), Number(first)),
+							(len(first), len(source) - len(last), None),
+							(len(source) - len(last), len(source), Number(last)),
+						],
+						[(s.start, s.end, s.value) for s in spans],
+					)
 
 	def test_numeric_version_suffixes_keep_their_reading(self):
 		for source, expected in (

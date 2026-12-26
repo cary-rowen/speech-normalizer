@@ -108,4 +108,24 @@ class PerformanceTest {
 			assertEquals(text, TextFormats.normalize(text, true, 2))
 		}
 	}
+
+	@Test(timeout = 5000) fun longSlashChainsAndSpacedSlashStayLinear() {
+		val space = " ".repeat(16000)
+		for (text in listOf(
+			"1/".repeat(16000) + "1",
+			"16/1e5 ".repeat(4000),
+			"16/100" + space + "AM",
+			"16/100" + space + "- 200",
+			"16/100 - " + space + "200",
+			"16/100" + space + "- " + space + "200",
+			"16/100-" + "1".repeat(16000),
+			"16/100" + space + "USD",
+		)) {
+			assertEquals(text, TextFormats.normalize(text, true, 2))
+		}
+		assertEquals("一 零 零 零 - 二 零 零 零 ".repeat(4000), TextFormats.normalize("1000 - 2000 ".repeat(4000), true, 2))
+		assertEquals("一 六/一 零 零" + space + "abc", TextFormats.normalize("16/100" + space + "abc", true, 2))
+		assertEquals("6/一 零 零 ".repeat(4000), TextFormats.normalize("6/100 ".repeat(4000), true, 2))
+		assertEquals("1 ".repeat(16000) + "/", TextFormats.normalize("1 ".repeat(16000) + "/", true, 2))
+	}
 }

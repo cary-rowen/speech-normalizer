@@ -112,6 +112,65 @@ class PerformanceTests(unittest.TestCase):
 		)
 		self.assertLess(perf_counter() - start, 5)
 
+	def test_long_slash_chains_and_spaced_slash_stay_linear(self):
+		start = perf_counter()
+		space = " " * 16000
+		for text in (
+			"1/" * 16000 + "1",
+			"16/1e5 " * 4000,
+			"16/100" + space + "AM",
+			"16/100" + space + "- 200",
+			"16/100 - " + space + "200",
+			"16/100" + space + "- " + space + "200",
+			"16/100-" + "1" * 16000,
+			"16/100" + space + "USD",
+		):
+			self.assertEqual(
+				text,
+				normalize(text, "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True),
+			)
+		self.assertEqual(
+			"一 零 零 零 - 二 零 零 零 " * 4000,
+			normalize(
+				"1000 - 2000 " * 4000,
+				"zh-CN",
+				spell_from=2,
+				preserve_integers=True,
+				preserve_unicode_numbers=True,
+			),
+		)
+		self.assertEqual(
+			"一 六/一 零 零" + space + "abc",
+			normalize(
+				"16/100" + space + "abc",
+				"zh-CN",
+				spell_from=2,
+				preserve_integers=True,
+				preserve_unicode_numbers=True,
+			),
+		)
+		self.assertEqual(
+			"6/一 零 零 " * 4000,
+			normalize(
+				"6/100 " * 4000,
+				"zh-CN",
+				spell_from=2,
+				preserve_integers=True,
+				preserve_unicode_numbers=True,
+			),
+		)
+		self.assertEqual(
+			"1 " * 16000 + "/",
+			normalize(
+				"1 " * 16000 + "/",
+				"zh-CN",
+				spell_from=2,
+				preserve_integers=True,
+				preserve_unicode_numbers=True,
+			),
+		)
+		self.assertLess(perf_counter() - start, 5)
+
 
 if __name__ == "__main__":
 	unittest.main()
