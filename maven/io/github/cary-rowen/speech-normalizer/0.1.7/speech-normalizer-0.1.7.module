@@ -1,0 +1,102 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.cary-rowen",
+    "module": "speech-normalizer",
+    "version": "0.1.7",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.1.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "speech-normalizer-0.1.7.jar",
+          "url": "speech-normalizer-0.1.7.jar",
+          "size": 108223,
+          "sha512": "d4a064c81a4ce657485ed2a0e19035bd1a62951ad92eebc68a5f0315203b3bd81fed21b8687010ae9a5111ec7d7844dc90ff9ca2c80b572766045bbc8a2d21b2",
+          "sha256": "2455d55aaa443a4edab9083d5679e33d6770a7b1296cb1917873736e6d77645c",
+          "sha1": "73727a5d1bbdb0b976900811c44f0281f609bfd2",
+          "md5": "015f8c6350155d5b7c8546bc695334a9"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "speech-normalizer-0.1.7.jar",
+          "url": "speech-normalizer-0.1.7.jar",
+          "size": 108223,
+          "sha512": "d4a064c81a4ce657485ed2a0e19035bd1a62951ad92eebc68a5f0315203b3bd81fed21b8687010ae9a5111ec7d7844dc90ff9ca2c80b572766045bbc8a2d21b2",
+          "sha256": "2455d55aaa443a4edab9083d5679e33d6770a7b1296cb1917873736e6d77645c",
+          "sha1": "73727a5d1bbdb0b976900811c44f0281f609bfd2",
+          "md5": "015f8c6350155d5b7c8546bc695334a9"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "speech-normalizer-0.1.7-sources.jar",
+          "url": "speech-normalizer-0.1.7-sources.jar",
+          "size": 29999,
+          "sha512": "2cc26db0332abb21ba9ea93b53fc2fca8b115b4175c1e6cfe3a3c1804839d2abb45768407c128efa6c49663c92d7b0e3ec6448daa6457676370d358deb3d415d",
+          "sha256": "047b76e5c6f1d36a7a2dd22860440d7cb309fa4a1042db42161eb2a9a9b21295",
+          "sha1": "086c9f7fb15fae7e7177924d90df5392a3389854",
+          "md5": "c8da16d290f5392ce206769d07571e70"
+        }
+      ]
+    }
+  ]
+}
