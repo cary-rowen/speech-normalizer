@@ -4,7 +4,14 @@ from collections.abc import Collection, Iterator, Mapping
 import re
 from typing import Literal
 
-from .parsing import NUMBER_RANGE_PARTS, PERCENT_RANGE_PARTS, VERSION_CONTEXT, parse, parse_version
+from .parsing import (
+	NUMBER_RANGE_PARTS,
+	PERCENT_RANGE_PARTS,
+	VERSION_CONTEXT,
+	parse,
+	parse_version,
+	parse_ipv4_host,
+)
 from .money import INVALID_TAIL, SPACE_POSSESSIVE
 from .recognize import AMOUNT, HOST_TOKENS, PERCENT, RANGE_OP, TOKENS
 from .values import (
@@ -12,6 +19,7 @@ from .values import (
 	DateTime,
 	Duration,
 	Money,
+	IPv4,
 	Number,
 	Pair,
 	Percent,
@@ -25,6 +33,7 @@ from .values import (
 from .verbalize import language_for, read_value, separate_words
 
 _DIGIT = re.compile(r"\d")
+_IPV4_HOST_IN_TEXT = re.compile(r"\.[0-9]{1,3}+\.[0-9]{1,3}+\.[0-9]")
 _SCALE_SUFFIX = re.compile(r"\s*+[十百千万亿兆萬億]")
 _ENGLISH_SCALE = re.compile(rf"{SPACE_POSSESSIVE}(?ai:thousand|million|billion|trillion)(?![A-Za-z])")
 _PERCENT_CHAIN_NEXT = re.compile(rf"{RANGE_OP}{AMOUNT}")
@@ -55,6 +64,7 @@ _DATA_UNIT = re.compile(
 Rule = Literal[
 	"number",
 	"version",
+	"ipv4",
 	"money",
 	"date",
 	"time",
@@ -69,6 +79,7 @@ Rule = Literal[
 _VALUE_RULES: dict[type[Value], Rule] = {
 	Number: "number",
 	Version: "version",
+	IPv4: "ipv4",
 	Money: "money",
 	Date: "date",
 	Time: "time",
@@ -78,6 +89,8 @@ _VALUE_RULES: dict[type[Value], Rule] = {
 	Temperature: "temperature",
 	Ratio: "ratio",
 }
+_NUMERIC_TYPES = (Number, Version, IPv4)
+_DOTTED_TYPES = (Version, IPv4)
 ALL_RULES: frozenset[Rule] = frozenset((*_VALUE_RULES.values(), "time_range", "progress"))
 
 
@@ -113,6 +126,20 @@ def _dotted_version_before(text: str, index: int) -> bool:
 		and text[pos - 1] in ("v", "V")
 		and (pos == 1 or not (text[pos - 2].isascii() and (text[pos - 2].isalnum() or text[pos - 2] == "_")))
 	)
+
+
+def _valid_colon_label(text: str, start: int) -> bool:
+	pos = start - 1
+	has_non_hex_letter = False
+	while pos > 0:
+		ch = text[pos - 1]
+		if ch.isalnum() or ch in "_.-":
+			if ch.isalpha() and ch not in "abcdefABCDEF":
+				has_non_hex_letter = True
+			pos -= 1
+		else:
+			break
+	return has_non_hex_letter and (pos == 0 or text[pos - 1] != ":")
 
 
 def _has_unsupported_unicode(raw: str) -> bool:
@@ -175,6 +202,8 @@ def scan(
 	quantity_protected_until = 0
 	version_protected_until = 0
 	percent_chain_checked_until = 0
+	has_ipv4_protected = True
+	ipv4_protected_checked = False
 	pattern = HOST_TOKENS if preserve_unicode_numbers else TOKENS
 	pos = 0
 	while pos < len(text):
@@ -187,13 +216,50 @@ def scan(
 			if kind == "space":
 				continue
 			if kind in ("plain", "newline", "protected"):
-				if kind == "protected" and start < quantity_protected_until:
-					slash = _SLASH_NUMERIC.fullmatch(raw)
-					slash_tail = (
-						_PERCENT_TAIL.match(text, end - len(slash["pending"] or "")) if slash else None
-					)
-					if slash_tail:
-						quantity_protected_until = max(quantity_protected_until, slash_tail.end())
+				if kind == "protected" and (has_ipv4_protected or start < quantity_protected_until):
+					if start < quantity_protected_until:
+						slash = _SLASH_NUMERIC.fullmatch(raw)
+						slash_tail = (
+							_PERCENT_TAIL.match(text, end - len(slash["pending"] or "")) if slash else None
+						)
+						if slash_tail:
+							quantity_protected_until = max(quantity_protected_until, slash_tail.end())
+					elif start >= version_protected_until:
+						if not ipv4_protected_checked:
+							ipv4_protected_checked = True
+							if not _IPV4_HOST_IN_TEXT.search(text):
+								has_ipv4_protected = False
+								yield Span(start, end, None)
+								continue
+						extracted = (
+							parse_ipv4_host(raw)
+							if ("0" <= raw[0] <= "9" or (raw[0] >= "A" and "://" in raw))
+							else None
+						)
+						if extracted is not None:
+							host, protected_end = extracted
+							if host.start == 0:
+								left_ch = text[start - 1] if start else ""
+								right_ch = text[end : end + 1]
+								if (
+									left_ch in ("%", "％", "‰", "$", "¥", "￥", "€", "£")
+									or right_ch in ("%", "％", "‰")
+									or (left_ch == ":" and not _valid_colon_label(text, start))
+									or VERSION_CONTEXT.search(text[max(0, start - 24) : start])
+								):
+									extracted = None
+							if extracted is not None:
+								value = (
+									host.value if (enabled_rules is None or "ipv4" in enabled_rules) else None
+								)
+								if host.start:
+									yield Span(start, start + host.start, None)
+								yield Span(start + host.start, start + host.end, value)
+								if host.end < protected_end:
+									yield Span(start + host.end, start + protected_end, None)
+								if protected_end < len(raw):
+									yield Span(start + protected_end, end, None)
+								continue
 				yield Span(start, end, None)
 				continue
 			in_quantity_chain = start < quantity_protected_until
@@ -291,7 +357,7 @@ def scan(
 				)
 			if kind == "money" and _MONEY_TAIL.match(text, end):
 				value = None
-			if isinstance(value, (Number, Version)):
+			if isinstance(value, _NUMERIC_TYPES):
 				version_prefix = (
 					isinstance(value, Version)
 					and left in ("v", "V")
@@ -382,12 +448,12 @@ def scan(
 				"～",
 			):
 				value = None
-			if isinstance(value, Version) or in_version_chain:
+			if isinstance(value, _DOTTED_TYPES) or in_version_chain:
 				version_tail = _VERSION_TAIL.match(text, end)
 				if version_tail:
 					version_protected_until = max(version_protected_until, version_tail.end())
 					value = None
-			if isinstance(value, Version):
+			if isinstance(value, _DOTTED_TYPES):
 				if preceding in ("-", "+", "－", "＋", "−", "–", "—", "~", "～") and not (
 					preceding == "-"
 					and boundary == start
@@ -428,6 +494,16 @@ def scan(
 							"～",
 						) and _dotted_version_before(text, v_boundary - 1):
 							value = None
+				if isinstance(value, IPv4) and (
+					left in ("-", "+", "－", "＋", "−", "–", "—", "~", "～", "／")
+					or (left == ":" and not _valid_colon_label(text, start))
+					or right
+					in ("-", "+", "－", "＋", "−", "–", "—", "~", "～", "_", ":", "：", "/", "／", "\\")
+					or right in (".", "．")
+					and end + 1 < len(text)
+					and (text[end + 1].isalnum() or text[end + 1] in "_.．")
+				):
+					value = None
 			if isinstance(value, (Date, DateTime)) and (
 				left in ("-", "+", "－", "＋", "−", "–", "—", ":", "=", "#")
 				or right in ("/", "\\", ":", "：", "-", "+", "－", "＋", "−", "–", "—", "=", "#")
@@ -442,7 +518,7 @@ def scan(
 				value = None
 			if (
 				value is not None
-				and not isinstance(value, (Number, Version))
+				and not isinstance(value, _NUMERIC_TYPES)
 				and (left in ("@", "%", "％", "‰", "/", "\\") or right in ("@", "%", "％", "‰", "\\"))
 			):
 				value = None

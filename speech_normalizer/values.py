@@ -25,6 +25,19 @@ class Version:
 
 
 @dataclass(frozen=True, slots=True)
+class IPv4:
+	"""Four decimal octets, preserving leading zeros for digit spelling."""
+
+	parts: tuple[str, ...]
+
+	def __post_init__(self) -> None:
+		if len(self.parts) != 4 or not all(
+			part.isascii() and part.isdecimal() and len(part) <= 3 and int(part) <= 255 for part in self.parts
+		):
+			raise ValueError("An IPv4 address needs four ASCII decimal octets from 0 to 255")
+
+
+@dataclass(frozen=True, slots=True)
 class Money:
 	"""A decimal amount and an explicit currency code, validated when read."""
 
@@ -139,7 +152,9 @@ class Pair:
 	relation: Literal["to", "of"]
 
 
-Value = Number | Version | Money | Date | Time | DateTime | Duration | Percent | Temperature | Ratio | Pair
+Value = (
+	Number | Version | IPv4 | Money | Date | Time | DateTime | Duration | Percent | Temperature | Ratio | Pair
+)
 
 
 class Span(NamedTuple):

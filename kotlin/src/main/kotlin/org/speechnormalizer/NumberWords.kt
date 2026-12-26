@@ -102,6 +102,10 @@ class NumberWords(private val chinese: Boolean) {
 
 	fun version(parts: List<String>): String = parts.joinToString(word(" 点 ", " dot "), transform = ::spellDigits)
 
+	internal fun ipv4(parts: List<String>, spellFrom: Int): String = parts.joinToString(word(" 点 ", " dot ")) {
+		normalizedNumber(it, it.length >= spellFrom || it.length > 1 && it.startsWith('0'))
+	}
+
 	fun decimal(raw: String, spellWhole: Boolean = false): String {
 		val parts = raw.split('.', limit = 2)
 		val whole = if (spellWhole) (if (raw.startsWith('-')) word("负", "minus ") else "") +

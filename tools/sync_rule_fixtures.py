@@ -17,7 +17,14 @@ for name in ("en", "zh"):
 for name in ("fallback.tsv", "kotlin-readings.tsv"):
 	for row in (root / "tests/shared" / name).read_text(encoding="utf-8").splitlines():
 		sources[row.split("\t")[1]] = None
-for name in ("money.tsv", "versions.tsv", "decimals.tsv", "kotlin-money-widths.tsv", "rules-contract.tsv"):
+for name in (
+	"money.tsv",
+	"versions.tsv",
+	"decimals.tsv",
+	"kotlin-money-widths.tsv",
+	"rules-contract.tsv",
+	"ipv4.tsv",
+):
 	for row in (root / "tests/shared" / name).read_text(encoding="utf-8").splitlines():
 		sources[row.split("\t")[0]] = None
 for row in (root / "tests/shared/kotlin-fallback.txt").read_text(encoding="utf-8").splitlines():

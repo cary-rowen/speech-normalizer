@@ -9,8 +9,9 @@ These are supported conventions, not a proof that arbitrary prose has only one m
 | Rule | Recognized examples | Unchanged or treated differently |
 | --- | --- | --- |
 | Number | `12.50`, `.5`, `1,234.50`, `164.50 KB/s`, `3-14`, `3–14`, `1,000-2,000` | Invalid grouping such as `1,23`; scientific notation; numbers inside identifiers and paths; phone-shaped or spaced hyphen pairs such as `1234-5678`, `1000-2000`, `3 - 14` |
-| Version | `0.1.12`, `v1.2`, `version 3.10`, `package-0.1.12.zip` | Bare IPv4-shaped text; malformed or arithmetic version chains |
+| Version | `0.1.12`, `v1.2`, `version 3.10`, `package-0.1.12.zip` | Malformed or arithmetic version chains |
 | Money | `USD 12.05`, `100元`, `１００．５０元` | Unmapped `$12`; conflicting currencies; unknown scales and ambiguous word suffixes |
+| IPv4 | `192.168.10.1`, `192.168.10.1:8080`, `192.168.10.1/24`, URI hosts | File names, identifiers, malformed endpoints, IPv6 |
 | Date | `2026-03-04`, `2026/03/04`, `2026年3月4日`, `3月4日`, `29/02/2024` | `03/04/2026` is ambiguous; `2026.03.04` is dotted text, read as a version; partial year/month labels use ordinary number policy |
 | Time | `08:05 AM`, `8.05 PM`, `12点30分`, `12點30分` | Bare `08:05`, `12:30.5`, a lone `2点` or `3时`, labels beginning a longer word |
 | Duration | `elapsed 01:30`, `耗时1时30分` | A colon alone does not establish elapsed time |
@@ -27,9 +28,16 @@ Time ranges (`08:00–09:30`) and elapsed/total pairs (`1:02 / 3:45`) remain unc
 
 At threshold 2, `164.50 KB/s` reads `一 六 四 点 五 零 KB/s`; at threshold 4, it reads `一百六十四 点 五 零 KB/s`. Attached data units such as `222kb/s`, `222Mbps` and `222KiB` follow the same policy. Bare `b`/`B` can be an identifier and is not a unit hint. Chinese scale text without a complete currency, such as `1000万人`, stays unchanged.
 
-Three or more dotted components can establish a version. The labels `v`, `version`, `build`, `release` and `版本` also allow two components. A product name alone does not. Four components each in the IPv4 range stay unchanged unless a version label is present. Version reading preserves written components; it does not validate SemVer or interpret prerelease/build suffixes.
+Three or more dotted components can establish a version. The labels `v`, `version`, `build`, `release` and `版本` also allow two components. A product name alone does not. Four ASCII decimal components of one to three digits each, all from 0 to 255, establish IPv4 unless a version label is present. Version reading preserves written components; it does not validate SemVer or interpret prerelease/build suffixes.
 
 Python's default API accepts Unicode decimal digits and supported fullwidth separators. Kotlin, and Python with `preserve_unicode_numbers=True`, preserve unsupported Unicode and mixed-width forms. Supported Unicode money remains an exception with explicit grammar. See the [shared contracts](../tests/README.md) for both readings and preservation cases.
+
+### IPv4
+
+IPv4 separators read as “点” / “dot”. Each octet follows `spell_from` independently: at threshold 3, `192.168.10.1` reads “一 九 二 点 一 六 八 点 十 点 一”. Below the threshold an octet reads as a cardinal even when `preserve_integers=True`; leading zeros always spell to preserve the written address. No address lookup or network access occurs.
+
+Valid canonical port numbers (0–65535 without leading zeros), CIDR prefix lengths (0–32 without leading zeros), and URI authority hosts are recognized without changing their suffixes. Trailing sentence punctuation and unmatched closing delimiters around URIs remain outside the protected address; paths, query strings and fragments remain protected. Non-hex labels such as `IP:` or `地址:` may precede an IPv4 address or endpoint, while hex-only prefixes, chained colons, port-plus-CIDR combinations, file/identifier attachments, Unicode operators/digit suffixes, signed addresses and address ranges are not inferred. Out-of-range dotted groups retain the existing version policy; explicit `version` / `v` labels keep version digit spelling on dotted numbers and suppress bare endpoints, without suppressing `scheme://` URIs. Unicode address spellings and IPv6 are outside this rule.
+
 
 ## Numeric and percentage ranges
 

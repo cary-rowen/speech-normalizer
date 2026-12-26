@@ -5,16 +5,16 @@
 Install a pinned wheel from the public index:
 
 ```sh
-python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.4
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.5
 ```
 
 For a requirements file that also uses PyPI dependencies, use a direct wheel URL without changing its package index:
 
 ```text
-speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.4/speech_normalizer-0.1.4-py3-none-any.whl
+speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.5/speech_normalizer-0.1.5-py3-none-any.whl
 ```
 
-No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.4.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
+No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.5.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
 
 Source installations remain supported: `python -m pip install .`, or a Git dependency pinned to a full commit hash.
 
@@ -37,7 +37,7 @@ read(value, locale, *, spell_from=17, preserve_integers=False) -> str
 | --- | --- |
 | `locale` | An exact supported tag from the table below. It selects output wording, not the input date convention or currency. |
 | `currencies` | A symbol-to-code mapping, such as `{"$": "USD", "¥": "CNY"}`. Explicit compatible currency labels take precedence. An unresolved symbol leaves the amount unchanged. |
-| `spell_from` | Integer digit count at which ordinary numbers spell their digits. Commas and signs do not count. Defaults to 17; fractional and version digits always spell, while money/date/time wording is independent. |
+| `spell_from` | Integer digit count at which ordinary numbers and individual IPv4 octets spell their digits. Commas and signs do not count. Defaults to 17; fractional and version digits always spell, while money/date/time wording is independent. |
 | `preserve_integers` | Leave ordinary integers below the threshold unchanged, including leading zeros. With the default `False`, read them as numbers and spell leading-zero forms. |
 | `preserve_unicode_numbers` | Preserve unsupported Unicode and mixed-width numeric forms. Explicitly supported Unicode money still normalizes. Set `True` to match Kotlin's policy. |
 | `enabled_rules` | `None` for all rules; a collection for selected rules; an empty collection to keep all text. Python only. |
@@ -52,7 +52,7 @@ Unsupported locale tags and unknown rule names raise `ValueError`. A single stri
 
 ### Select rules
 
-Available names: `number`, `version`, `money`, `date`, `time`, `duration`, `datetime`, `percent`, `temperature`, `ratio`, `time_range`, `progress`. `Rule` is the exported type for these names; `ALL_RULES` is their frozen set.
+Available names: `number`, `version`, `ipv4`, `money`, `date`, `time`, `duration`, `datetime`, `percent`, `temperature`, `ratio`, `time_range`, `progress`. `Rule` is the exported type for these names; `ALL_RULES` is their frozen set.
 
 ```pycon
 >>> from speech_normalizer import ALL_RULES, normalize
@@ -82,7 +82,7 @@ Use decimal strings rather than binary floating-point values. Dates use one-base
 
 ```
 
-The [value types](../speech_normalizer/values.py) also include `Number`, `DateTime`, `Percent`, `Temperature` and `Ratio`. `Pair` joins time, duration, money, percent or number values with `"to"` or `"of"`. Supplying a value asserts its meaning; it does not ask the recognizer to infer that meaning from text.
+The [value types](../speech_normalizer/values.py) also include `Number`, `IPv4`, `DateTime`, `Percent`, `Temperature` and `Ratio`. `Pair` joins time, duration, money, percent or number values with `"to"` or `"of"`. Supplying a value asserts its meaning; it does not ask the recognizer to infer that meaning from text.
 
 ### Keep source ranges
 
@@ -130,7 +130,7 @@ dependencyResolutionManagement {
 Add the dependency inside the consuming module's `dependencies` block:
 
 ```kotlin
-implementation("io.github.cary-rowen:speech-normalizer:0.1.4")
+implementation("io.github.cary-rowen:speech-normalizer:0.1.5")
 ```
 
 The artifact includes Kotlin metadata and a sources JAR. It targets Java 17 and is compiled with Kotlin 2.3.20; the consumer check uses that compiler and Gradle 9.1.0. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library has no Android framework dependency. Keep the host's Java and Kotlin bytecode targets aligned at 17.

@@ -3,10 +3,25 @@
 from collections.abc import Mapping
 from decimal import Decimal
 import re
+import unicodedata
 
 from .money import parse_money, SPACE_POSSESSIVE
 from .recognize import ascii_digits
-from .values import Date, DateTime, Duration, Number, Pair, Percent, Ratio, Temperature, Time, Value, Version
+from .values import (
+	IPv4,
+	Span,
+	Date,
+	DateTime,
+	Duration,
+	Number,
+	Pair,
+	Percent,
+	Ratio,
+	Temperature,
+	Time,
+	Value,
+	Version,
+)
 
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
 PERCENT_RANGE_PARTS = re.compile(
@@ -30,12 +45,110 @@ _TIME = re.compile(
 )
 
 
-def parse_version(raw: str, *, explicit: bool = False) -> Version | None:
-	parts = tuple(raw.split("."))
-	if len(parts) < (2 if explicit else 3) or not all(part.isascii() and part.isdecimal() for part in parts):
+IPV4_ENDPOINT = re.compile(r"([0-9]{1,3}(?:\.[0-9]{1,3}){3})(?::(0|[1-9][0-9]{0,4})|/(0|[1-9][0-9]?))")
+IPV4_URI = re.compile(
+	r"\A[A-Za-z][A-Za-z0-9+.-]*+://(?:[^/?#@\s]*+@)?"
+	r"([0-9]{1,3}(?:\.[0-9]{1,3}){3})(?::(0|[1-9][0-9]{0,4}))?(?=$|[/?#])"
+)
+
+
+def _trim_uri_end(raw: str, min_end: int) -> int:
+	end = len(raw)
+	unmatched: dict[str, int] | None = None
+	while end > min_end:
+		ch = raw[end - 1]
+		if ch in ")]}":
+			if unmatched is None:
+				unmatched = {
+					")": raw.count(")", 0, end) - raw.count("(", 0, end),
+					"]": raw.count("]", 0, end) - raw.count("[", 0, end),
+					"}": raw.count("}", 0, end) - raw.count("{", 0, end),
+				}
+			if unmatched[ch] > 0:
+				unmatched[ch] -= 1
+				end -= 1
+				continue
+			break
+		if ch in ".,!;:?'" or (ord(ch) >= 0x80 and unicodedata.category(ch)[0] in ("P", "S")):
+			end -= 1
+			continue
+		break
+	return end
+
+
+def parse_ipv4(raw: str) -> IPv4 | None:
+	if not 7 <= len(raw) <= 15 or not raw.isascii() or raw.count(".") != 3:
 		return None
-	# Bare IPv4-shaped text is ambiguous; a version label makes its meaning explicit.
-	if not explicit and len(parts) == 4 and all(len(part) <= 3 and int(part) <= 255 for part in parts):
+	parts = tuple(raw.split("."))
+	for part in parts:
+		if not part or len(part) > 3 or not part.isdecimal() or int(part) > 255:
+			return None
+	return IPv4(parts)
+
+
+def parse_ipv4_host(raw: str) -> tuple[Span, int] | None:
+	"""Read only the host; keep the port, prefix length and URI suffix outside its span."""
+	if "0" <= raw[0] <= "9":
+		match = IPV4_ENDPOINT.fullmatch(raw)
+		if match is None or match[3] is not None and int(match[3]) > 32:
+			return None
+		trimmed_end = len(raw)
+	else:
+		scheme_end = raw.find("://")
+		if scheme_end <= 0:
+			return None
+		auth_start = scheme_end + 3
+		auth_end = len(raw)
+		for sep in ("/", "?", "#"):
+			idx = raw.find(sep, auth_start, auth_end)
+			if idx >= 0:
+				auth_end = idx
+		if auth_start >= auth_end:
+			return None
+		host_start = raw.find("@", auth_start, auth_end) + 1 or auth_start
+		if host_start >= auth_end or not ("0" <= raw[host_start] <= "9"):
+			return None
+		trimmed_end = _trim_uri_end(raw, auth_start)
+		match = IPV4_URI.match(raw, 0, trimmed_end)
+		if match is None:
+			return None
+	if match[2] is not None and int(match[2]) > 65535:
+		return None
+	value = parse_ipv4(match[1])
+	return (Span(match.start(1), match.end(1), value), trimmed_end) if value is not None else None
+
+
+def _parse_dotted(original: str, raw: str) -> IPv4 | Version | None:
+	if "." not in raw or not raw.isascii():
+		return None
+	parts = tuple(raw.split("."))
+	if len(parts) < 3:
+		return None
+	ipv4_range = len(parts) == 4
+	for part in parts:
+		if not part.isdecimal():
+			return None
+		if ipv4_range and (len(part) > 3 or int(part) > 255):
+			ipv4_range = False
+	if ipv4_range:
+		return IPv4(parts) if original == raw else None
+	return Version(parts)
+
+
+def parse_version(raw: str, *, explicit: bool = False) -> Version | None:
+	if not raw.isascii():
+		return None
+	parts = tuple(raw.split("."))
+	if len(parts) < (2 if explicit else 3):
+		return None
+	# IPv4 uses its own digit threshold; explicit version labels keep version semantics.
+	ipv4_range = not explicit and len(parts) == 4
+	for part in parts:
+		if not part.isdecimal():
+			return None
+		if ipv4_range and (len(part) > 3 or int(part) > 255):
+			ipv4_range = False
+	if ipv4_range:
 		return None
 	return Version(parts)
 
@@ -195,7 +308,7 @@ def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Va
 	if kind in ("number", "date") and "." in raw and VERSION_CONTEXT.search(before):
 		return parse_version(raw, explicit=True)
 	if kind == "number":
-		return Number(original) if raw.isdecimal() or _NUMBER.fullmatch(raw) else parse_version(raw)
+		return Number(original) if raw.isdecimal() or _NUMBER.fullmatch(raw) else _parse_dotted(original, raw)
 	if kind == "money":
 		return parse_money(raw, currencies)
 	if kind in ("date", "datetime"):

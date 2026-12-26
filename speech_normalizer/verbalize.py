@@ -11,6 +11,7 @@ from .values import (
 	DateTime,
 	Duration,
 	Money,
+	IPv4,
 	Number,
 	Pair,
 	Percent,
@@ -61,6 +62,11 @@ def _amount(raw: object) -> tuple[str, str, str | None, bool]:
 def read_value(value: object, language: _Language, spell_from: int, preserve_integers: bool = False) -> str:
 	if isinstance(value, Version):
 		return language.VERSION_SEPARATOR.join(language.number("", part, None, True) for part in value.parts)
+	if isinstance(value, IPv4):
+		return language.VERSION_SEPARATOR.join(
+			language.number("", part, None, len(part) >= spell_from or len(part) > 1 and part[0] == "0")
+			for part in value.parts
+		)
 	if isinstance(value, Number):
 		sign, whole, fraction, _ = _amount(value.digits)
 		if preserve_integers and fraction is None:

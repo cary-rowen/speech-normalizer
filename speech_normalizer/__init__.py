@@ -6,6 +6,7 @@ from .values import (
 	DateTime as DateTime,
 	Duration as Duration,
 	Money as Money,
+	IPv4 as IPv4,
 	Number as Number,
 	Pair as Pair,
 	Percent as Percent,
