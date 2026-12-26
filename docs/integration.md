@@ -5,16 +5,16 @@
 Install a pinned wheel from the public index:
 
 ```sh
-python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.6
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.7
 ```
 
 For a requirements file that also uses PyPI dependencies, use a direct wheel URL without changing its package index:
 
 ```text
-speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.6/speech_normalizer-0.1.6-py3-none-any.whl
+speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.7/speech_normalizer-0.1.7-py3-none-any.whl
 ```
 
-No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.6.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
+No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.7.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
 
 Source installations remain supported: `python -m pip install .`, or a Git dependency pinned to a full commit hash.
 
@@ -25,12 +25,13 @@ Import public functions and value types from `speech_normalizer`. The internal r
 ```python
 normalize(text, locale, *, currencies=None, spell_from=17,
           preserve_integers=False, enabled_rules=None,
-          preserve_unicode_numbers=False) -> str
+          preserve_unicode_numbers=False, spell_digits=None) -> str
 
 scan(text, *, currencies=None, enabled_rules=None,
      preserve_unicode_numbers=False) -> Iterator[Span]
 
-read(value, locale, *, spell_from=17, preserve_integers=False) -> str
+read(value, locale, *, spell_from=17, preserve_integers=False,
+     spell_digits=None) -> str
 ```
 
 | Parameter | Meaning |
@@ -41,6 +42,14 @@ read(value, locale, *, spell_from=17, preserve_integers=False) -> str
 | `preserve_integers` | Leave ordinary integers below the threshold unchanged, including leading zeros. With the default `False`, read them as numbers and spell leading-zero forms. |
 | `preserve_unicode_numbers` | Preserve unsupported Unicode and mixed-width numeric forms. Explicitly supported Unicode money still normalizes. Set `True` to match Kotlin's policy. |
 | `enabled_rules` | `None` for all rules; a collection for selected rules; an empty collection to keep all text. Python only. |
+| `spell_digits` | Optional callback `(digits: str) -> str` called with each nonempty ASCII digit sequence (`[0-9]+`) that is spelled digit by digit (over-threshold or >16-digit integers, fractional digits, version components, spelled IPv4 octets, and Chinese/Cantonese date years). Cardinal/ordinal quantities and preserved text are not passed to the callback. Defaults to `None` (built-in language words). |
+
+```pycon
+>>> from speech_normalizer import normalize
+>>> normalize("3.14; v1.12; 100%", "zh-CN", spell_digits=lambda d: " ".join(d))
+'三 点 1 4; v1 点 1 2; 百分之一百'
+
+```
 
 | Language | Accepted tags |
 | --- | --- |
@@ -130,7 +139,7 @@ dependencyResolutionManagement {
 Add the dependency inside the consuming module's `dependencies` block:
 
 ```kotlin
-implementation("io.github.cary-rowen:speech-normalizer:0.1.6")
+implementation("io.github.cary-rowen:speech-normalizer:0.1.7")
 ```
 
 The artifact includes Kotlin metadata and a sources JAR. It targets Java 17 and is compiled with Kotlin 2.3.20; the consumer check uses that compiler and Gradle 9.1.0. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library has no Android framework dependency. Keep the host's Java and Kotlin bytecode targets aligned at 17.
@@ -171,7 +180,7 @@ In an Android module, put the Java compatibility settings in `android.compileOpt
 
 ### Kotlin operations
 
-`TextFormats.normalize(text, chinese, spellFrom = 17, currencies = emptyMap())` returns a complete string. `chinese = true` selects Mandarin and `false` selects US English. Its policy matches Python with both `preserve_integers=True` and `preserve_unicode_numbers=True`.
+`TextFormats.normalize(text, chinese, spellFrom = 17, currencies = emptyMap())` returns a complete string; an overload also accepts `spellDigits: ((String) -> String)?` to customize spelled ASCII digit sequences (`[0-9]+`) without affecting cardinal quantities or preserved text. `chinese = true` selects Mandarin and `false` selects US English. Its policy matches Python with both `preserve_integers=True` and `preserve_unicode_numbers=True`.
 
 For custom routing, `TextFormats.find(text, currencies)` returns ordered `Match` objects with UTF-16 `start`/`end` offsets. It deliberately omits ordinary integers: leave them to the engine or apply the host's digit threshold in the gaps. Use `normalize` if that custom handling is unnecessary.
 
@@ -189,9 +198,9 @@ val spoken = buildString {
 // 💬 twelve US dollars five cents; 08:05
 ```
 
-A null reading preserves the entire match, even when `numeric` is true. `numeric = false` identifies protected nonnumeric text such as a URL. `match.chinese` only signals that the matched source contains Han characters; the caller still chooses the rendering language. `render` already separates generated Latin words from neighboring source letters.
+A null reading preserves the entire match, even when `numeric` is true. `numeric = false` identifies protected nonnumeric text such as a URL. `match.chinese` only signals that the matched source contains Han characters; the caller still chooses the rendering language. `render` also has an overload accepting `spellDigits: ((String) -> String)?` and already separates generated Latin words from neighboring source letters.
 
-`NumberWords` supplies lower-level rendering for callers with known semantics, such as Android `TtsSpan`. It does not recognize text or apply the host's integer threshold. Its `date` month is zero-based (`0..11`) and weekday uses `Calendar` numbering (`1..7`, Sunday first). These helpers retain English cardinal hyphens and compact Chinese decimal wording; use `TextFormats.normalize` or `Match.render` for the shared Python/Kotlin text-normalization contract.
+`NumberWords(chinese, spellDigits = null)` supplies lower-level rendering for callers with known semantics, such as Android `TtsSpan`. It does not recognize text or apply the host's integer threshold. Its `date` month is zero-based (`0..11`) and weekday uses `Calendar` numbering (`1..7`, Sunday first). When `spellDigits` is `null`, these helpers retain English cardinal hyphens and compact Chinese decimal wording; when provided, spelled ASCII digit sequences (`spellDigits`, `version`, `decimal`, `quantity`, Chinese `date` years and >16-digit cardinals) delegate to the callback. Use `TextFormats.normalize` or `Match.render` for the shared Python/Kotlin text-normalization contract.
 
 ### Speech-engine integration
 

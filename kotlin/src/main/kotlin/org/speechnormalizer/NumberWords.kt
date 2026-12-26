@@ -4,18 +4,14 @@ import java.math.BigDecimal
 import java.text.DateFormatSymbols
 import java.util.Locale
 
-class NumberWords(private val chinese: Boolean) {
-	private val integer = Regex("[+-]?[0-9]+")
-	private val digits = Regex("[0-9]+")
-	private val dates by lazy { DateFormatSymbols(if (chinese) Locale.SIMPLIFIED_CHINESE else Locale.US) }
+class NumberWords @JvmOverloads constructor(
+	private val chinese: Boolean,
+	spellDigits: ((String) -> String)? = null,
+) {
+	private val digitSpeller: ((String) -> String)? = spellDigits
 	private fun word(zh: String, en: String) = if (chinese) zh else en
-	val digitWords = if (chinese) listOf("零", "一", "二", "三", "四", "五", "六", "七", "八", "九") else
-		listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
-	private val teens = listOf("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
-	private val tens = listOf("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
-	private val scales = if (chinese) listOf("", "万", "亿", "兆") else
-		listOf("", " thousand", " million", " billion", " trillion", " quadrillion")
-	private val units = listOf("千", "百", "十", "")
+	val digitWords: List<String> = if (chinese) zhDigitWords else enDigitWords
+	private val scales: List<String> get() = if (chinese) zhScales else enScales
 
 	fun cardinal(raw: String): String {
 		require(integer.matches(raw))
@@ -92,6 +88,7 @@ class NumberWords(private val chinese: Boolean) {
 
 	fun spellDigits(raw: String): String {
 		require(digits.matches(raw))
+		digitSpeller?.let { return it(raw) }
 		return buildString {
 			for (index in raw.indices) {
 				if (index > 0) append(' ')
@@ -112,7 +109,7 @@ class NumberWords(private val chinese: Boolean) {
 			spellDigits(parts[0].removePrefix("-").removePrefix("+")) else cardinal(parts[0])
 		return (if (raw.startsWith('+')) word("正", "plus ") else "") + whole +
 			if (parts.size == 1) "" else word("点", " point ") +
-				if (chinese) buildString { for (digit in parts[1]) append(digitWords[digit - '0']) } else spellDigits(parts[1])
+				if (chinese && digitSpeller == null) buildString { for (digit in parts[1]) append(digitWords[digit - '0']) } else spellDigits(parts[1])
 	}
 
 	fun date(year: Int?, month: Int?, day: Int?, weekday: Int? = null): String =
@@ -120,9 +117,12 @@ class NumberWords(private val chinese: Boolean) {
 			if (year != null) append(spellDigits(year.toString())).append("年")
 			if (month != null) append(cardinal((month + 1).toString())).append("月")
 			if (day != null) append(cardinal(day.toString())).append("日")
-			if (weekday != null) append(" ").append(dates.weekdays[weekday])
-		} else listOfNotNull(weekday?.let { dates.weekdays[it] }, month?.let { dates.months[it] },
+			if (weekday != null) append(" ").append(zhWeekdays[weekday])
+		} else listOfNotNull(weekday?.let { enWeekdays[it] }, month?.let { enMonths[it] },
 			day?.let { ordinal(it.toString()) }, year?.let { cardinal(it.toString()) }).joinToString(" ")
+
+	internal fun normalizedDate(year: Int?, month: Int, day: Int): String =
+		date(year, month - 1, day).let { if (chinese) it else it.replace('-', ' ') }
 
 	fun time(hours: Int, minutes: Int, seconds: Int?): String =
 		if (chinese) cardinal(hours.toString()) + "点" +
@@ -143,16 +143,15 @@ class NumberWords(private val chinese: Boolean) {
 
 	fun quantity(raw: String, unit: String): String {
 		val number = raw.replace(",", "")
-		val spoken = decimal(number)
 		return when (unit) {
 			"%", "‰" -> if (chinese) (if (number.startsWith('-')) "负" else if (number.startsWith('+')) "正" else "") +
 				(if (unit == "%") "百分之" else "千分之") + decimal(number.removePrefix("-").removePrefix("+"))
-				else spoken + if (unit == "%") " percent" else " per mille"
-			"°" -> spoken + if (chinese) "度"
+				else decimal(number) + if (unit == "%") " percent" else " per mille"
+			"°" -> decimal(number) + if (chinese) "度"
 				else if (BigDecimal(number).abs().compareTo(BigDecimal.ONE) == 0) " degree" else " degrees"
-			"℃", "℉" -> if (chinese) (if (number.startsWith('-')) "零下" + decimal(number.substring(1)) else spoken) +
+			"℃", "℉" -> if (chinese) (if (number.startsWith('-')) "零下" + decimal(number.substring(1)) else decimal(number)) +
 				(if (unit == "℃") "摄氏度" else "华氏度")
-				else spoken + (if (BigDecimal(number).abs().compareTo(BigDecimal.ONE) == 0) " degree " else " degrees ") +
+				else decimal(number) + (if (BigDecimal(number).abs().compareTo(BigDecimal.ONE) == 0) " degree " else " degrees ") +
 					if (unit == "℃") "Celsius" else "Fahrenheit"
 			else -> throw IllegalArgumentException("Unsupported measurement: $unit")
 		}
@@ -198,7 +197,13 @@ class NumberWords(private val chinese: Boolean) {
 		val parts = raw.removePrefix("-").removePrefix("+").replace(",", "").split('.', limit = 2)
 		val whole = parts[0].ifEmpty { "0" }
 		val sign = if (raw.startsWith('-')) word("负", "minus ") else if (raw.startsWith('+')) word("正", "plus ") else ""
-		val integer = if (spellWhole) spellDigits(whole) else cardinal(whole).replace('-', ' ')
+		val unsigned = whole.trimStart('0').ifEmpty { "0" }
+		val integer = when {
+			spellWhole -> spellDigits(whole)
+			unsigned.length > 16 -> spellDigits(unsigned)
+			chinese -> cardinal(unsigned)
+			else -> cardinal(unsigned).replace('-', ' ')
+		}
 		return sign + integer + if (parts.size == 1) "" else word(" 点 ", " point ") + spellDigits(parts[1])
 	}
 
@@ -262,5 +267,20 @@ class NumberWords(private val chinese: Boolean) {
 				else sign + normalizedNumber(unsigned) + (if (BigDecimal(unsigned).compareTo(BigDecimal.ONE) == 0) " degree " else " degrees ") + if (unit == "℃") "Celsius" else "Fahrenheit"
 			else -> error("Unsupported quantity")
 		}
+	}
+
+	private companion object {
+		val integer = Regex("[+-]?[0-9]+")
+		val digits = Regex("[0-9]+")
+		val zhDigitWords = listOf("零", "一", "二", "三", "四", "五", "六", "七", "八", "九")
+		val enDigitWords = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+		val teens = listOf("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
+		val tens = listOf("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+		val zhScales = listOf("", "万", "亿", "兆")
+		val enScales = listOf("", " thousand", " million", " billion", " trillion", " quadrillion")
+		val units = listOf("千", "百", "十", "")
+		val zhWeekdays by lazy { DateFormatSymbols(Locale.SIMPLIFIED_CHINESE).weekdays.toList() }
+		val enWeekdays by lazy { DateFormatSymbols(Locale.US).weekdays.toList() }
+		val enMonths by lazy { DateFormatSymbols(Locale.US).months.toList() }
 	}
 }

@@ -10,7 +10,7 @@ The library recognizes expressions and supplies readings. Your application owns 
 Requires Python 3.11 or later. There are no runtime dependencies.
 
 ```sh
-python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.6
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.7
 ```
 
 The public package index requires no account or token. Pin the version in your dependency file. For development from a checkout, run `python -m pip install -e ".[dev]"`.
@@ -49,7 +49,7 @@ mavenCentral()
 
 // Consuming module's build.gradle.kts
 dependencies {
-	implementation("io.github.cary-rowen:speech-normalizer:0.1.6")
+	implementation("io.github.cary-rowen:speech-normalizer:0.1.7")
 }
 ```
 
