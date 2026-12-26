@@ -1,6 +1,6 @@
 """Public scanning and normalization operations."""
 
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 import re
 from typing import Literal
 
@@ -770,6 +770,7 @@ def normalize(
 	preserve_integers: bool = False,
 	enabled_rules: Collection[Rule] | None = None,
 	preserve_unicode_numbers: bool = False,
+	spell_digits: Callable[[str], str] | None = None,
 ) -> str:
 	"""Read recognized expressions in one language, preserving rejected text and punctuation.
 
@@ -777,6 +778,8 @@ def normalize(
 	``spell_from`` counts ordinary integer digits; fractions and version components always spell.
 	Set both preservation flags to True for Kotlin's policy: keep short ordinary integers and
 	unsupported Unicode numeric forms, while retaining explicit money/date/time readings.
+	``spell_digits``, when provided, formats each nonempty ASCII digit sequence spelled digit by
+	digit instead of the default language words.
 	See docs/integration.md for rule selection and caller annotation precedence.
 	"""
 	language = language_for(locale)
@@ -793,7 +796,7 @@ def normalize(
 			text[span.start : span.end]
 			if span.value is None
 			else separate_words(
-				read_value(span.value, language, spell_from, preserve_integers),
+				read_value(span.value, language, spell_from, preserve_integers, spell_digits),
 				text[span.start - 1 : span.start] if span.start else "",
 				text[span.end : span.end + 1],
 			)

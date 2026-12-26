@@ -172,7 +172,7 @@ object TextFormats {
 		}
 	}
 	private data class DateValue(val year: Int?, val month: Int, val day: Int) : Value {
-		override fun render(words: NumberWords, spellFrom: Int) = words.date(year, month - 1, day).replace('-', ' ')
+		override fun render(words: NumberWords, spellFrom: Int) = words.normalizedDate(year, month, day)
 	}
 	private data class TimeValue(val hours: Int, val minutes: Int, val seconds: String?, val meridiem: String?, val offset: Int?) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.clock(hours, minutes, seconds, meridiem, offset)
@@ -210,8 +210,16 @@ object TextFormats {
 		/** True when [value] is an ordinary number rather than a semantic format or rejected span. */
 		val plainNumber: Boolean get() = value is NumberValue
 		/** Read this match, including Latin word separation; null means copy its source unchanged. */
-		fun render(chinese: Boolean, spellFrom: Int = 17): String? {
-			var spoken = value?.render(words[if (chinese) 0 else 1], spellFrom) ?: return null
+		fun render(chinese: Boolean, spellFrom: Int = 17): String? =
+			renderWith(words[if (chinese) 0 else 1], spellFrom)
+		/** Read this match with an optional callback for spelled ASCII digit sequences. */
+		fun render(chinese: Boolean, spellFrom: Int = 17, spellDigits: ((String) -> String)?): String? {
+			if (value == null) return null
+			val numberWords = if (spellDigits == null) words[if (chinese) 0 else 1] else NumberWords(chinese, spellDigits)
+			return renderWith(numberWords, spellFrom)
+		}
+		internal fun renderWith(numberWords: NumberWords, spellFrom: Int): String? {
+			var spoken = value?.render(numberWords, spellFrom) ?: return null
 			if (left != null && asciiLetter(left.code) && spoken.firstOrNull()?.let { asciiLetter(it.code) } == true) spoken = " " + spoken
 			if (right != null && asciiLetter(right.code) && spoken.lastOrNull()?.let { asciiLetter(it.code) } == true) spoken += " "
 			return spoken
@@ -229,14 +237,32 @@ object TextFormats {
 	 * Keeps short ordinary integers and unsupported Unicode forms, matching Python with
 	 * preserve_integers=True and preserve_unicode_numbers=True. Currency symbols need explicit mappings.
 	 */
-	fun normalize(text: String, chinese: Boolean, spellFrom: Int = 17, currencies: Map<String, String> = emptyMap()): String = buildString {
-		var cursor = 0
-		for (match in scan(text, currencies, true)) {
-			append(text, cursor, match.start)
-			append(match.render(chinese, spellFrom) ?: text.substring(match.start, match.end))
-			cursor = match.end
+	fun normalize(text: String, chinese: Boolean, spellFrom: Int = 17, currencies: Map<String, String> = emptyMap()): String =
+		normalize(text, chinese, spellFrom, currencies, null)
+
+	/**
+	 * Normalize a complete string with an optional callback for spelled ASCII digit sequences.
+	 * Passing null matches the default wording of [normalize].
+	 */
+	fun normalize(
+		text: String,
+		chinese: Boolean,
+		spellFrom: Int = 17,
+		currencies: Map<String, String> = emptyMap(),
+		spellDigits: ((String) -> String)?,
+	): String {
+		val matches = scan(text, currencies, true)
+		if (matches.isEmpty()) return text
+		val numberWords = if (spellDigits == null) words[if (chinese) 0 else 1] else NumberWords(chinese, spellDigits)
+		return buildString {
+			var cursor = 0
+			for (match in matches) {
+				append(text, cursor, match.start)
+				append(match.renderWith(numberWords, spellFrom) ?: text.substring(match.start, match.end))
+				cursor = match.end
+			}
+			append(text, cursor, text.length)
 		}
-		append(text, cursor, text.length)
 	}
 
 	internal fun quantityTailEnd(text: String, start: Int): Int? {

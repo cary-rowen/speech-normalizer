@@ -1,6 +1,6 @@
 """Mandarin readings; Cantonese reuses these rules with its own words."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from ..values import Date, Duration, Ratio, Time
@@ -51,13 +51,22 @@ def spell(digits: str) -> str:
 	return " ".join(DIGITS[int(digit)] for digit in digits)
 
 
-def integer(digits: str, groups: str = MANDARIN.groups) -> str:
+def _spell(digits: str, spell_digits: Callable[[str], str] | None = None) -> str:
+	return spell(digits) if spell_digits is None else spell_digits(digits)
+
+
+def integer(
+	digits: str,
+	groups: str = MANDARIN.groups,
+	*,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
 	"""Read ASCII digits with the standard zero rules, spelling more than 16 significant digits."""
 	digits = digits.lstrip("0")
 	if not digits:
 		return "零"
 	if len(digits) > 16:
-		return spell(digits)
+		return _spell(digits, spell_digits)
 	if len(digits) == 1:
 		return DIGITS[int(digits)]
 	if len(digits) == 2:
@@ -91,26 +100,54 @@ def _sign(sign: str, words: Words) -> str:
 	return words.minus if sign == "-" else "正" if sign == "+" else ""
 
 
-def _decimal(whole: str, fraction: str | None, words: Words) -> str:
-	text = integer(whole, words.groups)
-	return text if fraction is None else f"{text} {words.point} {spell(fraction)}"
+def _decimal(
+	whole: str,
+	fraction: str | None,
+	words: Words,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
+	text = integer(whole, words.groups, spell_digits=spell_digits)
+	return text if fraction is None else f"{text} {words.point} {_spell(fraction, spell_digits)}"
 
 
-def _seconds(raw: str, words: Words) -> str:
+def _seconds(
+	raw: str,
+	words: Words,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
 	whole, _, fraction = raw.partition(".")
-	return _decimal(whole, fraction or None, words) + "秒"
+	return _decimal(whole, fraction or None, words, spell_digits) + "秒"
 
 
-def number(sign: str, whole: str, fraction: str | None, spell_whole: bool, *, words: Words = MANDARIN) -> str:
-	text = _sign(sign, words) + (spell(whole) if spell_whole else integer(whole, words.groups))
-	return text if fraction is None else f"{text} {words.point} {spell(fraction)}"
+def number(
+	sign: str,
+	whole: str,
+	fraction: str | None,
+	spell_whole: bool,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
+	text = _sign(sign, words) + (
+		_spell(whole, spell_digits)
+		if spell_whole
+		else integer(whole, words.groups, spell_digits=spell_digits)
+	)
+	return text if fraction is None else f"{text} {words.point} {_spell(fraction, spell_digits)}"
 
 
 def money(
-	sign: str, whole: str, fraction: str | None, minor: int, currency: str, *, words: Words = MANDARIN
+	sign: str,
+	whole: str,
+	fraction: str | None,
+	minor: int,
+	currency: str,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
 ) -> str:
 	major, minor_unit = words.currencies[currency]
-	text = _sign(sign, words) + _decimal(whole, fraction, words) + major
+	text = _sign(sign, words) + _decimal(whole, fraction, words, spell_digits) + major
 	if not minor:
 		return text
 	if minor_unit is not None:
@@ -123,12 +160,29 @@ def money(
 	return text + (DIGITS[fen] + "分" if fen else "")
 
 
-def percent(sign: str, whole: str, fraction: str | None, per_mille: bool, *, words: Words = MANDARIN) -> str:
-	return _sign(sign, words) + ("千分之" if per_mille else "百分之") + _decimal(whole, fraction, words)
+def percent(
+	sign: str,
+	whole: str,
+	fraction: str | None,
+	per_mille: bool,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
+	return (
+		_sign(sign, words)
+		+ ("千分之" if per_mille else "百分之")
+		+ _decimal(whole, fraction, words, spell_digits)
+	)
 
 
-def date(value: Date, *, words: Words = MANDARIN) -> str:
-	text = "" if value.year is None else spell(str(value.year)) + "年"
+def date(
+	value: Date,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
+	text = "" if value.year is None else _spell(str(value.year), spell_digits) + "年"
 	if value.month is not None:
 		text += integer(str(value.month), words.groups) + "月"
 	if value.day is not None:
@@ -136,18 +190,31 @@ def date(value: Date, *, words: Words = MANDARIN) -> str:
 	return text
 
 
-def temperature(sign: str, whole: str, fraction: str | None, unit: str, *, words: Words = MANDARIN) -> str:
+def temperature(
+	sign: str,
+	whole: str,
+	fraction: str | None,
+	unit: str,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
 	if unit == "°":
-		return _sign(sign, words) + _decimal(whole, fraction, words) + "度"
+		return _sign(sign, words) + _decimal(whole, fraction, words, spell_digits) + "度"
 	traditional = words is not MANDARIN
 	prefix = "零下" if sign == "-" else _sign(sign, words)
 	suffix = (
 		("攝氏度" if traditional else "摄氏度") if unit == "℃" else "华氏度" if not traditional else "華氏度"
 	)
-	return prefix + _decimal(whole, fraction, words) + suffix
+	return prefix + _decimal(whole, fraction, words, spell_digits) + suffix
 
 
-def time(value: Time, *, words: Words = MANDARIN) -> str:
+def time(
+	value: Time,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
 	hour = value.hour
 	text = ""
 	if value.meridiem is not None:
@@ -162,7 +229,7 @@ def time(value: Time, *, words: Words = MANDARIN) -> str:
 	elif value.exact:
 		text += "整"
 	if value.second is not None:
-		text += _seconds(value.second, words)
+		text += _seconds(value.second, words, spell_digits)
 	if value.utc_offset is not None:
 		text += words.utc
 		if value.utc_offset:
@@ -175,13 +242,36 @@ def time(value: Time, *, words: Words = MANDARIN) -> str:
 	return text
 
 
-def duration(value: Duration, *, words: Words = MANDARIN) -> str:
-	text = "" if value.hours is None else integer(str(value.hours), words.groups) + words.hours
-	return text + integer(str(value.minutes), words.groups) + "分" + _seconds(value.seconds, words)
+def duration(
+	value: Duration,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
+	text = (
+		""
+		if value.hours is None
+		else integer(str(value.hours), words.groups, spell_digits=spell_digits) + words.hours
+	)
+	return (
+		text
+		+ integer(str(value.minutes), words.groups, spell_digits=spell_digits)
+		+ "分"
+		+ _seconds(value.seconds, words, spell_digits)
+	)
 
 
-def ratio(value: Ratio, *, words: Words = MANDARIN) -> str:
-	return integer(str(value.left), words.groups) + "比" + integer(str(value.right), words.groups)
+def ratio(
+	value: Ratio,
+	*,
+	words: Words = MANDARIN,
+	spell_digits: Callable[[str], str] | None = None,
+) -> str:
+	return (
+		integer(str(value.left), words.groups, spell_digits=spell_digits)
+		+ "比"
+		+ integer(str(value.right), words.groups, spell_digits=spell_digits)
+	)
 
 
 def pair(first: str, second: str, relation: str) -> str:
