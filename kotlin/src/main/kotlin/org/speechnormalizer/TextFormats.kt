@@ -29,7 +29,6 @@ object TextFormats {
 	private val rangeTail by lazy { Pattern.compile(TextGrammar.rangeTail) }
 	private val semanticTail by lazy { Pattern.compile(TextGrammar.semanticTail) }
 	private val versionTail by lazy { Pattern.compile(TextGrammar.versionTail) }
-	private val quantityTail by lazy { Pattern.compile(TextGrammar.quantityTail) }
 	private val slashNumeric by lazy { Pattern.compile(TextGrammar.slashNumeric) }
 	private val moneyTail by lazy { Pattern.compile(MoneyGrammar.invalidTail) }
 	private val meridiemTail by lazy { Pattern.compile(TextGrammar.meridiemTail) }
@@ -159,6 +158,8 @@ object TextFormats {
 		return false
 	}
 	private data class HostMatch(val start: Int, val end: Int, val value: IPv4Value, val protectedEnd: Int)
+	private data class SlashOperand(val slashPos: Int, val rhsEnd: Int, val value: NumberValue?, val protectedEnd: Int)
+	private data class PlainRange(val firstStart: Int, val firstEnd: Int, val first: NumberValue, val lastStart: Int, val lastEnd: Int, val last: NumberValue)
 
 	sealed interface Value {
 		fun render(words: NumberWords, spellFrom: Int = 17): String
@@ -206,6 +207,8 @@ object TextFormats {
 	 * candidates from protected nonnumeric text. Rejected numeric candidates still stay whole.
 	 */
 	data class Match(val start: Int, val end: Int, val chinese: Boolean, val value: Value?, val left: Char? = null, val right: Char? = null, val numeric: Boolean = true) {
+		/** True when [value] is an ordinary number rather than a semantic format or rejected span. */
+		val plainNumber: Boolean get() = value is NumberValue
 		/** Read this match, including Latin word separation; null means copy its source unchanged. */
 		fun render(chinese: Boolean, spellFrom: Int = 17): String? {
 			var spoken = value?.render(words[if (chinese) 0 else 1], spellFrom) ?: return null
@@ -236,9 +239,46 @@ object TextFormats {
 		append(text, cursor, text.length)
 	}
 
+	internal fun quantityTailEnd(text: String, start: Int): Int? {
+		var pos = start
+		var afterUnit = start
+		while (pos < text.length && horizontal(text.codePointAt(pos))) {
+			pos += Character.charCount(text.codePointAt(pos))
+		}
+		if (pos < text.length && text[pos] in "%％‰°℃℉") {
+			pos++
+			afterUnit = pos
+		} else {
+			pos = start
+		}
+		if (pos >= text.length) return null
+		val ch = text[pos]
+		if (ch in "\\@#") return pos + 1
+		if (ch in ".．") {
+			var p = pos + 1
+			if (p < text.length && text[p] in ".．") p++
+			if (p < text.length && Character.isDigit(text.codePointAt(p))) return p + Character.charCount(text.codePointAt(p))
+		}
+		var op = afterUnit
+		while (op < text.length && horizontal(text.codePointAt(op))) {
+			op += Character.charCount(text.codePointAt(op))
+		}
+		if (op >= text.length || text[op] !in "/／+＋-－−–—~～") return null
+		var p = op + 1
+		while (true) {
+			while (p < text.length && horizontal(text.codePointAt(p))) p += Character.charCount(text.codePointAt(p))
+			if (p < text.length && text[p] in "+＋-－−–—") p++ else break
+		}
+		if (p < text.length && text[p] in ".．") p++
+		if (p < text.length && Character.isDigit(text.codePointAt(p))) return p + Character.charCount(text.codePointAt(p))
+		return null
+	}
+
 	private fun scan(text: String, currencies: Map<String, String>, includeIntegers: Boolean): List<Match> {
 		if (text.codePoints().noneMatch { Character.isDigit(it) }) return emptyList()
+		val checkSlash = '/' in text
 		val contexts = HashMap<Pattern, Matcher>()
+		val matcher = tokens.matcher(text)
 		fun at(pattern: Pattern, start: Int): Int? {
 			// Reject impossible numeric suffixes before ART rebinds the full input for region().
 			if (pattern == scaleSuffix || pattern == meridiemTail) {
@@ -263,8 +303,47 @@ object TextFormats {
 			while (pos < text.length && horizontal(text.codePointAt(pos))) pos += Character.charCount(text.codePointAt(pos))
 			return pos < text.length && text[pos] in "-－−–—~～"
 		}
+		fun slashOperand(end: Int): SlashOperand? {
+			var slashPos = end
+			while (slashPos < text.length && horizontal(text.codePointAt(slashPos))) {
+				slashPos += Character.charCount(text.codePointAt(slashPos))
+			}
+			if (slashPos >= text.length || text[slashPos] != '/' ||
+				slashPos + 1 >= text.length || !Character.isDigit(text.codePointAt(slashPos + 1))) return null
+			val rhsStart = slashPos + 1
+			if (!matcher.find(rhsStart)) return SlashOperand(slashPos, rhsStart, null, rhsStart)
+			val rhsMatchStart = matcher.start()
+			val rhsEnd = matcher.end()
+			val rhsKind = TextGrammar.groups.first { matcher.start(it.second) >= 0 }.first.let { if (it == "unicodenumber") "number" else it }
+			val rhsRight = after(text, rhsEnd)
+			var nextPos = rhsEnd
+			while (nextPos < text.length && horizontal(text.codePointAt(nextPos))) {
+				nextPos += Character.charCount(text.codePointAt(nextPos))
+			}
+			val nextCp = after(text, nextPos)
+			val slashTail = if (rhsRight >= 0 && (!horizontal(rhsRight) || contains("-－−–—~～", nextCp)))
+				quantityTailEnd(text, rhsEnd) else null
+			var rhsValue: NumberValue? = null
+			if (rhsMatchStart == rhsStart && (rhsKind == "integer" || rhsKind == "number") &&
+				!contains("/／\\", rhsRight) &&
+				!(contains(".．", rhsRight) && rhsEnd + 1 < text.length &&
+					(word(after(text, rhsEnd + 1)) || contains("_.．", after(text, rhsEnd + 1)))) &&
+				slashTail == null) {
+				val rhsRaw = matcher.group()
+				if (!unsupportedUnicode(rhsRaw) && (rhsKind == "integer" || numberPattern.matches(rhsRaw))) {
+					val unitEnd = at(dataUnit, rhsEnd)
+					val data = unitEnd != null && text.substring(rhsEnd, unitEnd).all { it.code < 128 }
+					if (!((asciiLetter(rhsRight) || rhsRight == 95) && !data) &&
+						!contains("@%％‰", rhsRight) &&
+						at(scaleSuffix, rhsEnd) == null && at(meridiemTail, rhsEnd) == null) {
+						rhsValue = NumberValue(rhsRaw)
+					}
+				}
+			}
+			return if (rhsValue != null) SlashOperand(slashPos, rhsEnd, rhsValue, rhsEnd)
+				else SlashOperand(slashPos, rhsEnd, null, slashTail ?: rhsEnd)
+		}
 		val result = ArrayList<Match>()
-		val matcher = tokens.matcher(text)
 		fun nextCandidate(from: Int): Int {
 			var offset = from
 			while (offset < text.length) {
@@ -290,7 +369,7 @@ object TextFormats {
 			if (kind == "protected") {
 				if (start < quantityProtectedUntil) {
 					val slash = slashNumeric.matcher(text.substring(start, end))
-					if (slash.matches()) at(quantityTail, end - (slash.group("pending")?.length ?: 0))?.let {
+					if (slash.matches()) quantityTailEnd(text, end - (slash.group("pending")?.length ?: 0))?.let {
 						quantityProtectedUntil = maxOf(quantityProtectedUntil, it)
 					}
 				} else if (start >= versionProtectedUntil && mayHaveIpv4Host(text, start, end)) {
@@ -331,8 +410,8 @@ object TextFormats {
 				}
 			}
 			val tail = when (kind) {
-				"percent", "percentrange", "temperature", "time", "duration", "numberrange" -> at(quantityTail, end)
-				"integer", "number" -> if (inQuantityChain) at(quantityTail, end) else null
+				"percent", "percentrange", "temperature", "time", "duration", "numberrange" -> quantityTailEnd(text, end)
+				"integer", "number" -> if (inQuantityChain) quantityTailEnd(text, end) else null
 				else -> null
 			}
 			if (tail != null) quantityProtectedUntil = maxOf(quantityProtectedUntil, tail)
@@ -356,8 +435,9 @@ object TextFormats {
 					}
 				}
 			}
+			val beforeText = if (kind != "integer" && !inProtectedRange) context(text, start) else ""
 			var value = if (inProtectedRange) null else if (kind == "integer") NumberValue(raw)
-				else parse(kind, raw, context(text, start), currencies)
+				else parse(kind, raw, beforeText, currencies)
 			val left = before(text, start)
 			val right = after(text, end)
 			var boundary = start
@@ -377,6 +457,7 @@ object TextFormats {
 					following != '—'.code && contains("\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029", after(text, tailStart))
 			} else false
 			if (kind == "money" && at(moneyTail, end) != null) value = null
+			var rangeBoundaryOk = false
 			if (value is NumberValue || value is VersionValue || value is IPv4Value) {
 				val versionPrefix = value is VersionValue && contains("vV", left) &&
 					(start == 1 || !((asciiLetter(before(text, start - 1)) || before(text, start - 1) in 48..57) || before(text, start - 1) == 95))
@@ -386,17 +467,18 @@ object TextFormats {
 				else if (contains(".．/\\@%％‰$¥￥€£", left) || contains("@%％‰", right)) value = null
 				else if (contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1))) value = null
 				else if (value is NumberValue && (at(scaleSuffix, end) != null || at(meridiemTail, end) != null)) value = null
-			} else if (kind == "numberrange" && value != null) {
+			} else if (kind == "numberrange") {
 				val unitEnd = at(dataUnit, end)
 				val data = !contains("/\\", left) && unitEnd != null && text.substring(end, unitEnd).all { it.code < 128 }
-				if (asciiLetter(left) || left == 95 || (asciiLetter(right) || right == 95) && !data) value = null
-				else if (contains(".．/\\@%％‰$¥￥€£°℃℉", left) || contains("@%％‰\\°℃℉-－−–~～", right)) value = null
-				else if (contains(".．", right) && end + 1 < text.length && (word(after(text, end + 1)) || after(text, end + 1) == 95)) value = null
-				else if (trailingRange != null) value = null
-				else if (contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1))) value = null
-				else if (tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*%％‰°℃℉", following)) value = null
-				else if (pendingRange) value = null
-				else if (at(scaleSuffix, end) != null || at(englishScale, end) != null || at(meridiemTail, end) != null) value = null
+				rangeBoundaryOk = !(asciiLetter(left) || left == 95 || (asciiLetter(right) || right == 95) && !data ||
+					contains(".．/\\@%％‰$¥￥€£°℃℉", left) || contains("@%％‰\\°℃℉-－−–~～", right) ||
+					contains(".．", right) && end + 1 < text.length && (word(after(text, end + 1)) || after(text, end + 1) == 95) ||
+					trailingRange != null ||
+					contains(",:：", left) && start > 1 && Character.isDigit(before(text, start - 1)) ||
+					tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*%％‰°℃℉", following) ||
+					pendingRange ||
+					at(scaleSuffix, end) != null || at(englishScale, end) != null || at(meridiemTail, end) != null)
+				if (value != null && !rangeBoundaryOk) value = null
 			} else if (value != null && kind != "money" && (asciiLetter(left) || left == 95 || asciiLetter(right) || right == 95)) value = null
 			if (kind == "percentrange" && value != null && (
 				tail != null || contains("+-－−＋–—~～/／*×÷=", preceding) || contains("=×÷*", following) ||
@@ -431,7 +513,7 @@ object TextFormats {
 			}
 			if ((value is DateValue || value is DateTimeValue) && (contains("-+－＋−–—:=#", left) ||
 				contains("/\\:：-+－＋−–—=#", right) || right == 46 && end + 1 < text.length && word(after(text, end + 1)))) value = null
-			if (value is QuantityValue && (tail != null || contains("+-－−＋–—~～/／", preceding))) value = null
+			if (value is QuantityValue && (tail != null || contains("+-－−＋–—~～/／", preceding) || contains("°℃℉", left))) value = null
 			if (value != null && value !is NumberValue && value !is VersionValue && value !is IPv4Value &&
 				(contains("@%％‰/\\", left) || contains("@%％‰\\", right))) value = null
 			// A separated unit symbol is ambiguous; a following word is ordinary prose.
@@ -456,6 +538,42 @@ object TextFormats {
 					if (parts == null || unsupportedUnicode(parts.groupValues[1]) || unsupportedUnicode(parts.groupValues[3])) value = null
 				} else if (kind != "money" && unsupportedUnicode(raw)) value = null
 			}
+			if (!inProtectedRange && kind == "numberrange" && value == null &&
+				rangeBoundaryOk && !contains("/／", right)) {
+				val plainPair = rangePlainNumbers(raw, start, beforeText, left, preceding)
+				if (plainPair != null) {
+					if (includeIntegers || '.' in plainPair.first.raw) {
+						result.add(Match(plainPair.firstStart, plainPair.firstEnd, false, plainPair.first,
+							text.getOrNull(plainPair.firstStart - 1), text.getOrNull(plainPair.firstEnd)))
+					}
+					if (includeIntegers || '.' in plainPair.last.raw) {
+						result.add(Match(plainPair.lastStart, plainPair.lastEnd, false, plainPair.last,
+							text.getOrNull(plainPair.lastStart - 1), text.getOrNull(plainPair.lastEnd)))
+					}
+					search = nextCandidate(end)
+					continue
+				}
+			}
+			if (checkSlash && value is NumberValue && end < text.length &&
+				(text[end] == '/' || horizontal(text.codePointAt(end)))) {
+				val slash = slashOperand(end)
+				if (slash != null) {
+					if (slash.value != null) {
+						if (includeIntegers || '.' in value.raw) {
+							result.add(Match(start, end, false, value, text.getOrNull(start - 1), text.getOrNull(end)))
+						}
+						if (includeIntegers || '.' in slash.value.raw) {
+							result.add(Match(slash.slashPos + 1, slash.rhsEnd, false, slash.value, text.getOrNull(slash.slashPos), text.getOrNull(slash.rhsEnd)))
+						}
+						search = nextCandidate(slash.rhsEnd)
+						continue
+					}
+					if (slash.slashPos == end) {
+						value = null
+						quantityProtectedUntil = maxOf(quantityProtectedUntil, slash.protectedEnd)
+					}
+				}
+			}
 			// Ordinary integers remain the host's digit-threshold fallback.
 			if (!includeIntegers && value is NumberValue && '.' !in value.raw) {
 				search = nextCandidate(end)
@@ -465,6 +583,27 @@ object TextFormats {
 			search = nextCandidate(end)
 		}
 		return result
+	}
+
+	private fun rangePlainNumbers(raw: String, start: Int, beforeText: String, left: Int, preceding: Int): PlainRange? {
+		val match = numberRangePattern.matchEntire(raw) ?: return null
+		val firstGroup = match.groups[1] ?: return null
+		val sepRaw = match.groupValues[2]
+		val lastGroup = match.groups[3] ?: return null
+		val firstRaw = firstGroup.value
+		val lastRaw = lastGroup.value
+		if (unsupportedUnicode(firstRaw) || unsupportedUnicode(lastRaw)) return null
+		val first = rangeEndpoint(firstRaw) ?: return null
+		val last = rangeEndpoint(lastRaw) ?: return null
+		if (('.' in first || '.' in last) && versionContext.containsMatchIn(beforeText)) return null
+		val sep = sepRaw.trim { horizontal(it.code) }
+		if (sep !in listOf("-", "–", "—", "~", "～")) return null
+		if (firstRaw.first() in "+＋-－−" && (word(left) || contains("_+＋-－−%％‰°℃℉", left) || contains("%％‰°℃℉", preceding))) return null
+		if (lastRaw.first() in "+＋-－−" && (sepRaw.isEmpty() || !horizontal(sepRaw.codePointBefore(sepRaw.length)))) return null
+		return PlainRange(
+			start + firstGroup.range.first, start + firstGroup.range.last + 1, NumberValue(first),
+			start + lastGroup.range.first, start + lastGroup.range.last + 1, NumberValue(last),
+		)
 	}
 
 	private fun unsupportedUnicode(raw: String): Boolean {

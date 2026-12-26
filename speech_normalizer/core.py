@@ -11,6 +11,7 @@ from .parsing import (
 	parse,
 	parse_version,
 	parse_ipv4_host,
+	range_endpoint,
 )
 from .money import INVALID_TAIL, SPACE_POSSESSIVE
 from .recognize import AMOUNT, HOST_TOKENS, PERCENT, RANGE_OP, TOKENS
@@ -172,6 +173,100 @@ def _percent_chain_end(text: str, start: int) -> tuple[int, bool]:
 	return cursor, False
 
 
+def _slash_operand(
+	text: str,
+	end: int,
+	currencies: Mapping[str, str],
+	preserve_unicode_numbers: bool,
+) -> tuple[int, int, Number | None, int] | None:
+	slash_pos = end
+	while slash_pos < len(text) and _is_horizontal_space(text[slash_pos]):
+		slash_pos += 1
+	if (
+		slash_pos >= len(text)
+		or text[slash_pos] != "/"
+		or slash_pos + 1 >= len(text)
+		or not text[slash_pos + 1].isdecimal()
+	):
+		return None
+	rhs_start = slash_pos + 1
+	rhs = next(
+		_scan(
+			text,
+			currencies,
+			None,
+			preserve_unicode_numbers,
+			allow_slash=False,
+			limit_one=True,
+			min_start=rhs_start,
+		),
+		None,
+	)
+	if rhs is None:
+		return slash_pos, rhs_start, None, rhs_start
+	rhs_end = rhs.end
+	rhs_right = text[rhs_end : rhs_end + 1]
+	next_pos = rhs_end
+	while next_pos < len(text) and _is_horizontal_space(text[next_pos]):
+		next_pos += 1
+	next_ch = text[next_pos : next_pos + 1]
+	slash_tail = (
+		_PERCENT_TAIL.match(text, rhs_end)
+		if rhs_right and (not _is_horizontal_space(rhs_right) or next_ch in "-－−–—~～")
+		else None
+	)
+	if (
+		rhs.start == rhs_start
+		and isinstance(rhs.value, Number)
+		and rhs_right not in ("/", "／", "\\")
+		and not (
+			rhs_right in (".", "．")
+			and rhs_end + 1 < len(text)
+			and (text[rhs_end + 1].isalnum() or text[rhs_end + 1] in "_.．")
+		)
+		and slash_tail is None
+	):
+		return slash_pos, rhs_end, rhs.value, rhs_end
+	return slash_pos, rhs_end, None, slash_tail.end() if slash_tail is not None else rhs_end
+
+
+def _range_plain_numbers(
+	raw: str,
+	start: int,
+	before: str,
+	preserve_unicode_numbers: bool,
+	left: str,
+	preceding: str,
+) -> tuple[tuple[int, int, Number], tuple[int, int, Number]] | None:
+	parts = NUMBER_RANGE_PARTS.fullmatch(raw)
+	if parts is None:
+		return None
+	first_raw, sep_raw, last_raw = parts.groups()
+	if preserve_unicode_numbers and (
+		_has_unsupported_unicode(first_raw) or _has_unsupported_unicode(last_raw)
+	):
+		return None
+	first = range_endpoint(first_raw)
+	last = range_endpoint(last_raw)
+	if first is None or last is None:
+		return None
+	if before and ("." in first or "." in last) and VERSION_CONTEXT.search(before):
+		return None
+	if sep_raw.strip() not in ("-", "–", "—", "~", "～"):
+		return None
+	if first_raw[0] in "+＋-－−" and (
+		left and (left.isalnum() or left in "_+＋-－−%％‰°℃℉") or preceding and preceding in "%％‰°℃℉"
+	):
+		return None
+	if last_raw[0] in "+＋-－−" and not (sep_raw and _is_horizontal_space(sep_raw[-1])):
+		return None
+	return (start, start + parts.end(1), Number(first)), (
+		start + parts.start(3),
+		start + len(raw),
+		Number(last),
+	)
+
+
 def scan(
 	text: str,
 	*,
@@ -198,14 +293,32 @@ def scan(
 		if text:
 			yield Span(0, len(text), None)
 		return
-	currencies = currencies if currencies is not None else {}
+	yield from _scan(
+		text,
+		currencies if currencies is not None else {},
+		enabled_rules,
+		preserve_unicode_numbers,
+	)
+
+
+def _scan(
+	text: str,
+	currencies: Mapping[str, str],
+	enabled_rules: frozenset[Rule] | None,
+	preserve_unicode_numbers: bool,
+	*,
+	allow_slash: bool = True,
+	limit_one: bool = False,
+	min_start: int = 0,
+) -> Iterator[Span]:
 	quantity_protected_until = 0
 	version_protected_until = 0
 	percent_chain_checked_until = 0
-	has_ipv4_protected = True
+	has_ipv4_protected = not limit_one
 	ipv4_protected_checked = False
+	check_slash = allow_slash and "/" in text
 	pattern = HOST_TOKENS if preserve_unicode_numbers else TOKENS
-	pos = 0
+	pos = min_start
 	while pos < len(text):
 		for match in pattern.finditer(text, pos):
 			start, end = match.span()
@@ -259,8 +372,12 @@ def scan(
 									yield Span(start + host.end, start + protected_end, None)
 								if protected_end < len(raw):
 									yield Span(start + protected_end, end, None)
+								if limit_one:
+									return
 								continue
 				yield Span(start, end, None)
+				if limit_one:
+					return
 				continue
 			in_quantity_chain = start < quantity_protected_until
 			in_version_chain = start < version_protected_until
@@ -271,7 +388,7 @@ def scan(
 				and kind == "number_range"
 				and "." in raw
 				and "-" in raw
-				and VERSION_CONTEXT.search(text[max(0, start - 24) : start])
+				and VERSION_CONTEXT.search(text[max(min_start, start - 24) : start])
 			):
 				parts = NUMBER_RANGE_PARTS.fullmatch(raw)
 				if (
@@ -319,23 +436,28 @@ def scan(
 				if is_percent_chain:
 					quantity_protected_until = max(quantity_protected_until, chain_end)
 					in_protected_range = True
+			before = (
+				text[max(min_start, start - 24) : start]
+				if kind != "integer" and not in_protected_range and start > min_start
+				else ""
+			)
 			value = (
 				None
 				if in_protected_range
 				else Number(raw)
 				if kind == "integer"
-				else parse(kind, raw, text[max(0, start - 24) : start], currencies)
+				else parse(kind, raw, before, currencies)
 			)
-			left = text[start - 1] if start else ""
+			left = text[start - 1] if start > min_start else ""
 			right = text[end : end + 1]
 			if kind == "integer":
 				boundary = start
 				preceding = ""
 			else:
 				boundary = start
-				while boundary and _is_horizontal_space(text[boundary - 1]):
+				while boundary > min_start and _is_horizontal_space(text[boundary - 1]):
 					boundary -= 1
-				preceding = text[boundary - 1 : boundary] if boundary else ""
+				preceding = text[boundary - 1 : boundary] if boundary > min_start else ""
 			if kind in ("number_range", "percent_range") or kind == "temperature" and raw.endswith("°"):
 				after_boundary = end
 				while after_boundary < len(text) and _is_horizontal_space(text[after_boundary]):
@@ -357,12 +479,13 @@ def scan(
 				)
 			if kind == "money" and _MONEY_TAIL.match(text, end):
 				value = None
+			range_boundary_ok = False
 			if isinstance(value, _NUMERIC_TYPES):
 				version_prefix = (
 					isinstance(value, Version)
 					and left in ("v", "V")
 					and (
-						start == 1
+						start == min_start + 1
 						or not (
 							text[start - 2].isascii()
 							and (text[start - 2].isalnum() or text[start - 2] == "_")
@@ -380,14 +503,14 @@ def scan(
 					value = None
 				elif left and left in ".．/\\@%％‰$¥￥€£" or right in ("@", "%", "％", "‰"):
 					value = None
-				elif left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal():
+				elif left in (",", ":", "：") and start > min_start + 1 and text[start - 2].isdecimal():
 					value = None
 				elif isinstance(value, Number) and _SCALE_SUFFIX.match(text, end):
 					value = None
 				elif isinstance(value, Number) and _MERIDIEM_TAIL.match(text, end):
 					value = None
-			elif kind == "number_range" and value is not None:
-				if (
+			elif kind == "number_range":
+				range_boundary_ok = not (
 					(left and (left.isascii() and left.isalpha() or left == "_"))
 					or (
 						right
@@ -402,7 +525,7 @@ def scan(
 						and (text[end + 1].isalnum() or text[end + 1] == "_")
 					)
 					or range_tail
-					or (left in (",", ":", "：") and start > 1 and text[start - 2].isdecimal())
+					or (left in (",", ":", "：") and start > min_start + 1 and text[start - 2].isdecimal())
 					or percent_tail
 					or (preceding and preceding in "+-－−＋–—~～/／*×÷=")
 					or (following and following in "=×÷*%％‰°℃℉")
@@ -410,7 +533,8 @@ def scan(
 					or _SCALE_SUFFIX.match(text, end)
 					or _ENGLISH_SCALE.match(text, end)
 					or _MERIDIEM_TAIL.match(text, end)
-				):
+				)
+				if value is not None and not range_boundary_ok:
 					value = None
 			elif (
 				value is not None
@@ -513,7 +637,7 @@ def scan(
 			):
 				value = None
 			if isinstance(value, (Percent, Temperature)) and (
-				percent_tail or preceding and preceding in "+-－−＋–—~～/／"
+				percent_tail or preceding and preceding in "+-－−＋–—~～/／" or left in ("°", "℃", "℉")
 			):
 				value = None
 			if (
@@ -572,6 +696,43 @@ def scan(
 						value = None
 				elif kind != "money" and _has_unsupported_unicode(raw):
 					value = None
+			if (
+				not in_protected_range
+				and not limit_one
+				and kind == "number_range"
+				and value is None
+				and range_boundary_ok
+				and right not in ("/", "／")
+			):
+				plain_pair = _range_plain_numbers(
+					raw, start, before, preserve_unicode_numbers, left, preceding
+				)
+				if plain_pair is not None:
+					(first_start, first_end, first_val), (last_start, last_end, last_val) = plain_pair
+					number_enabled = enabled_rules is None or "number" in enabled_rules
+					yield Span(first_start, first_end, first_val if number_enabled else None)
+					yield Span(first_end, last_start, None)
+					yield Span(last_start, last_end, last_val if number_enabled else None)
+					continue
+			if (
+				check_slash
+				and isinstance(value, Number)
+				and end < len(text)
+				and (text[end] == "/" or _is_horizontal_space(text[end]))
+			):
+				slash = _slash_operand(text, end, currencies, preserve_unicode_numbers)
+				if slash is not None:
+					slash_pos, rhs_end, rhs_value, protected_end = slash
+					if rhs_value is not None:
+						number_enabled = enabled_rules is None or "number" in enabled_rules
+						yield Span(start, end, value if number_enabled else None)
+						yield Span(slash_pos, slash_pos + 1, None)
+						yield Span(slash_pos + 1, rhs_end, rhs_value if number_enabled else None)
+						pos = rhs_end
+						break
+					if slash_pos == end:
+						value = None
+						quantity_protected_until = max(quantity_protected_until, protected_end)
 			if enabled_rules is not None and value is not None:
 				rule = (
 					(
@@ -591,6 +752,8 @@ def scan(
 				if rule not in enabled_rules:
 					value = None
 			yield Span(start, end, value)
+			if limit_one:
+				return
 			if restart:
 				pos = end
 				break

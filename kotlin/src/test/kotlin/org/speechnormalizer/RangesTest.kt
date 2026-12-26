@@ -122,17 +122,18 @@ class RangesTest {
 	@Test fun ambiguitiesWholeChainFallbackAndIncompleteExpressionsStayUnchanged() {
 		val unchanged = listOf(
 			"50%-10%", "50%-50%", "50%–50%",
-			"10-3", "10-10", "10–10", "0.00–0",
-			"3 - 14", "3 - 14 - 20", "3 - 14%", "3 -14%", "3- 14%", "-3-14%", "3--14%", "3−14%", "10％－20.5％", "涨幅-3–14%",
+			"3 - 14 - 20", "3 - 14%", "3 -14%", "3- 14%", "-3-14%", "3--14%", "3−14%", "10％－20.5％",
+			"涨幅-3–14%", "评分-10 - 20", "10 --20",
 			"3%–14‰", "3%–14％", "10%-20.5", "10．5～20.5", "１０～20.5", "10．5%–20.5%",
 			"3–14–20%", "3.5–14.2–20%", "10–20–30%", "10%–20%–30%", "10–20–30% + 40%",
 			"10–20–30", "10 – 20 – 30", "1.2–1.3–1.4",
-			"03–14%", "03–14",
+			"03–14%", "03–14", "03 - 14",
 			"3-", "3–", "3—", "3-14-", "3–14–", "3–14—", "3–14 –", "3–14 – ", "3–14%— ", "3-14 -", "3–14%–", "3–14%—", "3-14%-", "–14%", "—14%",
-			"v1.2-1.3", "version 1.2-1.3", "1.2.3-1.4",
-			"50-80元/人", "¥531-¥699", "1～2万元",
+			"v1.2-1.3", "version 1.2-1.3", "version 1.2 - 3", "1.2.3-1.4", "1.2.3 - 1.2.4",
+			"50-80元/人", "200-100元", "100 - 20 USD", "200 - 100 USD", "¥531-¥699", "1～2万元",
 			"3–14℃", "3-14℃", "10-20 million", "10-20万人", "3-5 PM",
 			"3–14:30", "10–12点30分", "3–12月31日", "3–14.txt",
+			"100 - 200/", "100 - 200/300", "100 - 200/foo",
 			"x = 3-14", "10%–20% + 30%",
 		)
 		for (source in unchanged) {
@@ -150,10 +151,6 @@ class RangesTest {
 		assertEquals(0, rejected.start)
 		assertEquals("10–20–30".length, rejected.end)
 		assertNull(rejected.value)
-		val spacedSub = TextFormats.find("3 - 14").single()
-		assertEquals(0, spacedSub.start)
-		assertEquals("3 - 14".length, spacedSub.end)
-		assertNull(spacedSub.value)
 		val eqRange = TextFormats.find("3-14=-11").first()
 		assertEquals(0, eqRange.start)
 		assertEquals(4, eqRange.end)
@@ -165,13 +162,48 @@ class RangesTest {
 		assertEquals("30", "10–12点30分".substring(clockRange[1].start, clockRange[1].end))
 	}
 
+	@Test fun abstainedNumberRangesFollowPlainNumberPolicy() {
+		for ((source, zh2, zh17, en2, en17) in listOf(
+			listOf("1000 - 2000", "一 零 零 零 - 二 零 零 零", "1000 - 2000", "one zero zero zero - two zero zero zero", "1000 - 2000"),
+			listOf("1000 -2000", "一 零 零 零 -二 零 零 零", "1000 -2000", "one zero zero zero -two zero zero zero", "1000 -2000"),
+			listOf("1000- 2000", "一 零 零 零- 二 零 零 零", "1000- 2000", "one zero zero zero- two zero zero zero", "1000- 2000"),
+			listOf("200-100", "二 零 零-一 零 零", "200-100", "two zero zero-one zero zero", "200-100"),
+			listOf("100-100", "一 零 零-一 零 零", "100-100", "one zero zero-one zero zero", "100-100"),
+			listOf("10-3", "一 零-3", "10-3", "one zero-3", "10-3"),
+			listOf("10-10", "一 零-一 零", "10-10", "one zero-one zero", "10-10"),
+			listOf("10–10", "一 零–一 零", "10–10", "one zero–one zero", "10–10"),
+			listOf("3 - 14", "3 - 一 四", "3 - 14", "3 - one four", "3 - 14"),
+			listOf("0.00–0", "零 点 零 零–0", "零 点 零 零–0", "zero point zero zero–0", "zero point zero zero–0"),
+			listOf("10.5 - 20.5", "一 零 点 五 - 二 零 点 五", "十 点 五 - 二十 点 五", "one zero point five - two zero point five", "ten point five - twenty point five"),
+			listOf("-10 - 20", "负一 零 - 二 零", "-10 - 20", "minus one zero - two zero", "-10 - 20"),
+			listOf("10 - -20", "一 零 - 负二 零", "10 - -20", "one zero - minus two zero", "10 - -20"),
+			listOf("100 - 200MB", "一 零 零 - 二 零 零MB", "100 - 200MB", "one zero zero - two zero zero MB", "100 - 200MB"),
+		)) {
+			assertEquals(source, zh2, TextFormats.normalize(source, true, 2, currencies))
+			assertEquals(source, zh17, TextFormats.normalize(source, true, 17, currencies))
+			assertEquals(source, en2, TextFormats.normalize(source, false, 2, currencies))
+			assertEquals(source, en17, TextFormats.normalize(source, false, 17, currencies))
+		}
+		assertTrue(TextFormats.find("1000 - 2000").isEmpty())
+		assertTrue(TextFormats.find("200-100").isEmpty())
+		assertTrue(TextFormats.find("3 - 14").isEmpty())
+		val decimalMatches = TextFormats.find("10.5 - 20.5")
+		assertEquals(2, decimalMatches.size)
+		assertTrue(decimalMatches.all { it.plainNumber })
+	}
+
 	@Test fun horizontalSpacesPreserveSubtraction() {
 		for (space in listOf("\t", "\u001f", "\u00a0", "\u1680", "\u2009", "\u202f", "\u205f", "\u3000")) {
-			for (source in listOf("10.5${space}-${space}20.5", "10.5${space}-20.5", "3${space}-${space}14")) {
-				val match = TextFormats.find(source).single()
-				assertEquals(0, match.start)
-				assertEquals(source.length, match.end)
-				assertNull(match.value)
+			assertTrue(TextFormats.find("3${space}-${space}14").isEmpty())
+			assertEquals("3${space}-${space}一 四", TextFormats.normalize("3${space}-${space}14", true, 2))
+			for (source in listOf("10.5${space}-${space}20.5", "10.5${space}-20.5")) {
+				val matches = TextFormats.find(source)
+				assertEquals(source, 2, matches.size)
+				assertTrue(source, matches.all { it.plainNumber })
+				assertEquals(0, matches[0].start)
+				assertEquals(4, matches[0].end)
+				assertEquals(source.length - 4, matches[1].start)
+				assertEquals(source.length, matches[1].end)
 			}
 		}
 	}

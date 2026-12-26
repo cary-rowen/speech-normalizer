@@ -246,7 +246,7 @@ def _valid_range_separator(sep_raw: str, first: str, last: str) -> bool:
 	return sep in ("–", "—", "~", "～")
 
 
-def _range_endpoint(raw: str) -> str | None:
+def range_endpoint(raw: str) -> str | None:
 	text = ascii_digits(raw)
 	if len(text) > 4300 or not _NUMBER.fullmatch(text):
 		return None
@@ -269,8 +269,8 @@ def parse_percent_range(raw: str) -> Pair | None:
 	if match is None:
 		return None
 	first_raw, first_unit_raw, sep_raw, last_raw, last_unit_raw = match.groups()
-	first = _range_endpoint(first_raw)
-	last = _range_endpoint(last_raw)
+	first = range_endpoint(first_raw)
+	last = range_endpoint(last_raw)
 	if first is None or last is None or not _valid_range_separator(sep_raw, first, last):
 		return None
 	last_unit = ascii_digits(last_unit_raw.strip())
@@ -287,8 +287,8 @@ def parse_number_range(raw: str, *, before: str = "") -> Pair | None:
 	if match is None:
 		return None
 	first_raw, sep_raw, last_raw = match.groups()
-	first = _range_endpoint(first_raw)
-	last = _range_endpoint(last_raw)
+	first = range_endpoint(first_raw)
+	last = range_endpoint(last_raw)
 	if first is None or last is None or not _valid_range_separator(sep_raw, first, last):
 		return None
 	if before and ("." in first or "." in last) and VERSION_CONTEXT.search(before):

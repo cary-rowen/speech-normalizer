@@ -45,7 +45,7 @@ _PERCENT_RANGE = (
 	rf"(?<![\dA-Za-z_.．%％‰°℃℉]){AMOUNT}{_HS}(?:"
 	rf"{PERCENT}(?:{RANGE_OP}{AMOUNT}(?:{_HS}{PERCENT})?)++"
 	rf"|{_RANGE_SEP}{_HS}{AMOUNT}{_HS}{PERCENT}(?:{RANGE_OP}{AMOUNT}(?:{_HS}{PERCENT})?)*+"
-	rf")[\dA-Za-z_%％‰]*"
+	rf")[\dA-Za-z_%％‰°℃℉]*"
 )
 _NUMBER_RANGE = (
 	rf"(?<![\dA-Za-z_.．/\\@%％‰°℃℉$¥￥€£+＋\-－−–—~～*×÷=])(?={AMOUNT}{_HS}[-–—~～])(?:"
@@ -102,7 +102,7 @@ TOKENS = re.compile(
 	+ rf"|(?P<ratio>{_BOUNDARY}\d++(?:[ \t]*+[:：][ \t]*+\d++(?:[.,/]\d++)*+)++)(?![\d:：])"
 	+ rf"|(?P<percent_range>{_PERCENT_RANGE})"
 	+ rf"|(?P<number_range>{_NUMBER_RANGE})"
-	+ rf"|(?P<percent>(?<![\d.．%％‰])(?:{AMOUNT}){_HS}{PERCENT}[\dA-Za-z_%％‰]*)"
+	+ rf"|(?P<percent>(?<![\d.．%％‰])(?:{AMOUNT}){_HS}{PERCENT}[\dA-Za-z_%％‰°℃℉]*)"
 	+ rf"|(?P<temperature>(?<![\d.．%％‰°℃℉])(?:{AMOUNT}){_HS}[°℃℉][\dA-Za-z_%％‰°℃℉]*)"
 	+ rf"|(?P<number>{_NUMBER})"
 	+ rf"|(?P<newline>{_NEWLINE}(?:[ \t]*{_NEWLINE})*)"
