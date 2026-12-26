@@ -68,6 +68,13 @@ _NEWLINE = r"[\n-\r\x1c-\x1e\x85\u2028\u2029]"
 _PLAIN_CHAR = r"[^\d\n-\r\x1c-\x1e\x85\u2028\u2029$¥￥€£+＋\-－−.．]"
 _ADDRESS_LABEL = r"(?<![\w:.-])(?![A-Fa-f0-9]+:)[\w.-]++:"
 _MAC = rf"(?:{_ADDRESS_LABEL}|(?<![A-Za-z0-9_:]))(?:[A-Fa-f0-9]{{2}}:){{5}}[A-Fa-f0-9]{{2}}(?![A-Fa-f0-9:])"
+_ENDPOINT = (
+	r"(?=[0-9])(?<![A-Za-z_\d.．/／\\@+＋\-－−–—~～])"
+	r"[0-9]{1,3}+(?:\.[0-9]{1,3}+){3}"
+	r"(?::[0-9]++(?:/[0-9]++)?|/[0-9]++)"
+	r"(?![A-Za-z_\d:：/／\\@+＋\-－−–—~～]|[.\uff0e][\w.\uff0e])"
+)
+_URI_PUNCTUATION = "“”，。；！？（）【】"
 _URI = r"(?<![A-Za-z0-9+.-])(?:[A-Za-z][A-Za-z0-9+.-]*://|(?ai:www\.))"
 _PATH = r'(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\|/(?![/\s])|\.\.?[\\/]|(?<![.-])[.-]*+[A-Za-z_][A-Za-z0-9_.-]*[/\\])[^\s<>"，。；！？（）();]+'
 _EMAIL = r"(?<![A-Za-z0-9_.+-])[A-Za-z0-9_.+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]+"
@@ -81,7 +88,8 @@ TOKENS = re.compile(
 	# Common integers bypass the contextual patterns; plain text is yielded in bounded chunks.
 	r"(?P<space>[ \t]+)"
 	+ rf"|(?P<integer>\d++(?![\dA-Za-z_@+.．:：/／年月点點时時十百千万亿兆萬億~～至到\-－−–—]|,\d|{_HS}(?:{_CURRENCY}|(?ai:{_SCALE})(?![A-Za-z])|{PERCENT}|[°℃℉]|{_MERIDIEM}|[十百千万亿兆萬億:：]|[-－−–—~～至到]{_HS}(?:[$¥￥€£]|[+＋\-－−]?[.．]?\d))))"
-	+ rf"|(?P<protected>{_URI}[^\s<>\"，。；！？]+|{_PATH}|{_EMAIL}"
+	+ rf"|(?P<protected>{_URI}[^\s<>\"{_URI_PUNCTUATION}]+|{_PATH}|{_EMAIL}"
+	+ rf"|{_ENDPOINT}"
 	+ r"|(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?[eE][+-]?\d+"
 	+ rf"|{_MAC}"
 	+ rf"|{_IPV6})"

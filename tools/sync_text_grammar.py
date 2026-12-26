@@ -17,6 +17,7 @@ WORD = r"[\p{L}\p{N}_]"
 
 
 def kotlin_pattern(source: str) -> str:
+	assert all(0x80 <= ord(c) <= 0xFFFF and c not in r"[]\^-&" for c in recognize._URI_PUNCTUATION)
 	# Android ICU has no UNICODE_CHARACTER_CLASS; Python's word class excludes marks.
 	pattern = (
 		re.sub(r"\(\?P<([a-z_]+)>", lambda m: "(?<" + m[1].replace("_", "") + ">", ascii_case_groups(source))
@@ -27,6 +28,8 @@ def kotlin_pattern(source: str) -> str:
 		.replace(r"\w", WORD)
 		.replace(r"\d", r"\p{Nd}")
 		.replace(r"\s", WHITESPACE)
+		# Keep ASCII URLs off the JVM's chain of Unicode literal predicates.
+		.replace(recognize._URI_PUNCTUATION, rf"[\u0080-\uffff&&[{recognize._URI_PUNCTUATION}]]")
 	)
 	assert not re.search(r"\\[sSdDwWbv]", pattern), "Untranslated Python Unicode character class"
 	return pattern
@@ -38,6 +41,8 @@ patterns = {
 	"percentRange": parsing.PERCENT_RANGE_PARTS.pattern,
 	"numberRange": parsing.NUMBER_RANGE_PARTS.pattern,
 	"versionContext": parsing.VERSION_CONTEXT.pattern,
+	"ipv4Endpoint": parsing.IPV4_ENDPOINT.pattern,
+	"ipv4Uri": parsing.IPV4_URI.pattern,
 	"durationContext": parsing._DURATION.pattern,
 	"ratioContext": parsing._RATIO.pattern,
 	"time": "(?i:" + parsing._TIME.pattern + ")",

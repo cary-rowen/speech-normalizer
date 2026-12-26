@@ -65,6 +65,49 @@ class SharedCorporaTest {
 		}
 	}
 
+	@Test fun sharedIPv4Corpus() {
+		javaClass.getResourceAsStream("/ipv4.tsv")!!.bufferedReader().useLines { rows ->
+			for (row in rows) {
+				val fields = row.split('\t')
+				for (chinese in listOf(true, false)) {
+					assertEquals("input=${fields[0]} threshold=${fields[1]} chinese=$chinese", fields[if (chinese) 2 else 3],
+						TextFormats.normalize(fields[0], chinese, fields[1].toInt()))
+				}
+			}
+		}
+		val text = "😀 https://user:pass@192.168.10.1:80/a1234?q=1.2.3.4"
+		val matches = TextFormats.find(text).filter { it.value != null }
+		assertEquals(1, matches.size)
+		assertEquals("192.168.10.1", text.substring(matches.single().start, matches.single().end))
+		assertEquals('@', matches.single().left)
+		assertEquals(':', matches.single().right)
+		// Trailing URI punctuation stays outside protected matches so hosts keep their punctuation rules.
+		for (suffix in listOf(")", ".", ",", ";", "?", "↑", "）")) {
+			val wrapped = "http://192.168.10.1$suffix"
+			val all = TextFormats.find(wrapped)
+			assertEquals(wrapped, listOf("http://", "192.168.10.1"), all.map { wrapped.substring(it.start, it.end) })
+			assertEquals('/', all[1].left)
+			assertEquals(suffix.first(), all[1].right)
+		}
+		val balanced = "(http://192.168.10.1/path/(1))"
+		assertEquals(
+			listOf("http://", "192.168.10.1", "/path/(1)"),
+			TextFormats.find(balanced).map { balanced.substring(it.start, it.end) },
+		)
+	}
+
+	@Test fun uriBoundariesKeepUnicodePaths() {
+		val uri = "https://example.org/路径1?a=1&b=1234"
+		for (delimiter in "\"“”，。；！？（）【】 \t\n\u0085\u3000<>") {
+			val text = uri + delimiter + "1234"
+			assertEquals("delimiter=${delimiter.code}", uri.length, TextFormats.find(text).first().end)
+		}
+		for (suffix in listOf("甲", "é", "😀", "«", "»", "\u0301", "&", "[", "]")) {
+			val text = uri + suffix + "1234"
+			assertEquals(text, text.length, TextFormats.find(text).single().end)
+		}
+	}
+
 	@Test fun sharedVersionCorpus() {
 		javaClass.getResourceAsStream("/versions.tsv")!!.bufferedReader().useLines { rows ->
 			for (row in rows) {

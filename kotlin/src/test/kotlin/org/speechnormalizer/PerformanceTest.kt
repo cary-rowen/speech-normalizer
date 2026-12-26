@@ -4,6 +4,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PerformanceTest {
+	@Test(timeout = 5000) fun longAddressCandidatesKeepBoundedWork() {
+		for (text in listOf(
+			"1..".repeat(16000) + "x",
+			"https://example.org/a1234?q=1234 ".repeat(1000),
+			"https://" + "a".repeat(32000) + "/192.168.10.1",
+			"192.168.10.1:" + "9".repeat(32000),
+			"a".repeat(32000) + ":192.168.10.1:8080",
+		)) {
+			assertEquals(text, TextFormats.normalize(text, true, 2))
+		}
+		val longParens = "http://192.168.10.1/" + "(".repeat(16000) + ")".repeat(16001)
+		assertEquals(
+			"http://一 九 二 点 一 六 八 点 一 零 点 一/" + "(".repeat(16000) + ")".repeat(16001),
+			TextFormats.normalize(longParens, true, 2),
+		)
+	}
+
 	@Test(timeout = 5000) fun plainChunksPreserveFollowingCandidates() {
 		val cases = listOf(
 			"$12.50" to "十二美元五十美分",

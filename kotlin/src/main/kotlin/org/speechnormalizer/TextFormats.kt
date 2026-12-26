@@ -13,6 +13,8 @@ object TextFormats {
 	private val numberPattern by lazy { Regex(TextGrammar.number) }
 	private val percentRangePattern by lazy { Regex(TextGrammar.percentRange) }
 	private val numberRangePattern by lazy { Regex(TextGrammar.numberRange) }
+	private val ipv4Endpoint by lazy { Regex(TextGrammar.ipv4Endpoint) }
+	private val ipv4Uri by lazy { Regex(TextGrammar.ipv4Uri) }
 	private val versionContext by lazy { Regex(TextGrammar.versionContext) }
 	private val durationContext by lazy { Regex(TextGrammar.durationContext) }
 	private val ratioContext by lazy { Regex(TextGrammar.ratioContext) }
@@ -65,6 +67,98 @@ object TextFormats {
 		if (digits == 0 || dots == 0) return false
 		return dots >= 2 || versionContext.containsMatchIn(context(text, pos))
 	}
+	private fun validColonLabel(text: String, start: Int): Boolean {
+		var pos = start - 1
+		var hasNonHexLetter = false
+		while (pos > 0) {
+			val cp = text.codePointBefore(pos)
+			if (Character.isLetterOrDigit(cp) || contains("_.-", cp)) {
+				if (Character.isLetter(cp) && !contains("abcdefABCDEF", cp)) hasNonHexLetter = true
+				pos -= Character.charCount(cp)
+			} else break
+		}
+		return hasNonHexLetter && (pos == 0 || text[pos - 1] != ':')
+	}
+	private fun trailingUriSymbol(cp: Int) = cp >= 0x80 && when (Character.getType(cp)) {
+		Character.CONNECTOR_PUNCTUATION.toInt(), Character.DASH_PUNCTUATION.toInt(),
+		Character.START_PUNCTUATION.toInt(), Character.END_PUNCTUATION.toInt(),
+		Character.INITIAL_QUOTE_PUNCTUATION.toInt(), Character.FINAL_QUOTE_PUNCTUATION.toInt(),
+		Character.OTHER_PUNCTUATION.toInt(), Character.MATH_SYMBOL.toInt(),
+		Character.CURRENCY_SYMBOL.toInt(), Character.MODIFIER_SYMBOL.toInt(),
+		Character.OTHER_SYMBOL.toInt() -> true
+		else -> false
+	}
+	private fun countDiff(raw: String, end: Int, close: Char, open: Char): Int {
+		var diff = 0
+		for (i in 0 until end) {
+			if (raw[i] == close) diff++ else if (raw[i] == open) diff--
+		}
+		return diff
+	}
+	private fun trimUriEnd(raw: String, minEnd: Int): Int {
+		var end = raw.length
+		var unmatchedParen = -1
+		var unmatchedBracket = -1
+		var unmatchedBrace = -1
+		while (end > minEnd) {
+			val cp = raw.codePointBefore(end)
+			val last = raw[end - 1]
+			when (last) {
+				')' -> {
+					if (unmatchedParen < 0) unmatchedParen = countDiff(raw, end, ')', '(')
+					if (unmatchedParen > 0) { unmatchedParen--; end--; continue }
+					break
+				}
+				']' -> {
+					if (unmatchedBracket < 0) unmatchedBracket = countDiff(raw, end, ']', '[')
+					if (unmatchedBracket > 0) { unmatchedBracket--; end--; continue }
+					break
+				}
+				'}' -> {
+					if (unmatchedBrace < 0) unmatchedBrace = countDiff(raw, end, '}', '{')
+					if (unmatchedBrace > 0) { unmatchedBrace--; end--; continue }
+					break
+				}
+			}
+			if (last in ".,!;:?'" || trailingUriSymbol(cp)) {
+				end -= Character.charCount(cp)
+				continue
+			}
+			break
+		}
+		return end
+	}
+	private fun mayHaveIpv4Host(text: String, start: Int, end: Int): Boolean {
+		if (end - start < 9) return false
+		val first = text[start]
+		if (first in '0'..'9') {
+			val dotLimit = minOf(start + 4, end)
+			for (i in start + 1 until dotLimit) {
+				val c = text[i]
+				if (c == '.') return true
+				if (c !in '0'..'9') return false
+			}
+			return false
+		}
+		if (!asciiLetter(first.code)) return false
+		var i = start + 1
+		while (i < end) {
+			val c = text[i]
+			if (c == ':') break
+			if (!(c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '+' || c == '.' || c == '-')) return false
+			i++
+		}
+		if (i + 3 >= end || text[i] != ':' || text[i + 1] != '/' || text[i + 2] != '/') return false
+		val authStart = i + 3
+		if (text[authStart] in '0'..'9') return true
+		for (p in authStart until end) {
+			val c = text[p]
+			if (c == '/' || c == '?' || c == '#') return false
+			if (c == '@') return p + 1 < end && text[p + 1] in '0'..'9'
+		}
+		return false
+	}
+	private data class HostMatch(val start: Int, val end: Int, val value: IPv4Value, val protectedEnd: Int)
 
 	sealed interface Value {
 		fun render(words: NumberWords, spellFrom: Int = 17): String
@@ -99,6 +193,9 @@ object TextFormats {
 	}
 	private data class VersionValue(val parts: List<String>) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.version(parts)
+	}
+	private data class IPv4Value(val parts: List<String>) : Value {
+		override fun render(words: NumberWords, spellFrom: Int) = words.ipv4(parts, spellFrom)
 	}
 	internal data class RangeValue(val first: Value, val last: Value) : Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.range(first.render(words, spellFrom), last.render(words, spellFrom))
@@ -190,18 +287,35 @@ object TextFormats {
 				search = nextCandidate(matcher.end())
 				continue
 			}
-			var raw = matcher.group()
 			if (kind == "protected") {
 				if (start < quantityProtectedUntil) {
-					val slash = slashNumeric.matcher(raw)
+					val slash = slashNumeric.matcher(text.substring(start, end))
 					if (slash.matches()) at(quantityTail, end - (slash.group("pending")?.length ?: 0))?.let {
 						quantityProtectedUntil = maxOf(quantityProtectedUntil, it)
+					}
+				} else if (start >= versionProtectedUntil && mayHaveIpv4Host(text, start, end)) {
+					val host = ipv4Host(text.substring(start, end))
+					if (host != null && (host.start > 0 || run {
+						val left = before(text, start)
+						val right = after(text, end)
+						!contains("%％‰\$¥￥€£", left) && !contains("%％‰", right) &&
+							(left != ':'.code || validColonLabel(text, start)) &&
+							!versionContext.containsMatchIn(context(text, start))
+					})) {
+						val hostStart = start + host.start
+						val hostEnd = start + host.end
+						if (host.start > 0) result.add(Match(start, hostStart, false, null, numeric = false))
+						result.add(Match(hostStart, hostEnd, false, host.value, text.getOrNull(hostStart - 1), text.getOrNull(hostEnd)))
+						if (host.end < host.protectedEnd) result.add(Match(hostEnd, start + host.protectedEnd, false, null, numeric = false))
+						search = nextCandidate(end)
+						continue
 					}
 				}
 				result.add(Match(start, end, false, null, numeric = false))
 				search = nextCandidate(end)
 				continue
 			}
+			var raw = matcher.group()
 			val inQuantityChain = start < quantityProtectedUntil
 			val inVersionChain = start < versionProtectedUntil
 			var inProtectedRange = inQuantityChain || inVersionChain
@@ -263,7 +377,7 @@ object TextFormats {
 					following != '—'.code && contains("\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029", after(text, tailStart))
 			} else false
 			if (kind == "money" && at(moneyTail, end) != null) value = null
-			if (value is NumberValue || value is VersionValue) {
+			if (value is NumberValue || value is VersionValue || value is IPv4Value) {
 				val versionPrefix = value is VersionValue && contains("vV", left) &&
 					(start == 1 || !((asciiLetter(before(text, start - 1)) || before(text, start - 1) in 48..57) || before(text, start - 1) == 95))
 				val unitEnd = at(dataUnit, end)
@@ -293,11 +407,11 @@ object TextFormats {
 			if ((value is TimeValue || value is DurationValue || value is RatioValue || value is DateTimeValue) &&
 				(tail != null || at(semanticTail, end) != null || contains(".．/\\@", left))) value = null
 			if ((value is TimeValue || value is DurationValue) && contains("-+－＋−–—~～", preceding)) value = null
-			if (value is VersionValue || inVersionChain) at(versionTail, end)?.let {
+			if (value is VersionValue || value is IPv4Value || inVersionChain) at(versionTail, end)?.let {
 				versionProtectedUntil = maxOf(versionProtectedUntil, it)
 				value = null
 			}
-			if (value is VersionValue) {
+			if (value is VersionValue || value is IPv4Value) {
 				if (contains("-+－＋−–—~～", preceding) && !(preceding == 45 && boundary == start && boundary > 1 &&
 					(asciiLetter(before(text, boundary - 1)) || before(text, boundary - 1) in 48..57) && !dottedVersionBefore(text, boundary - 1))) value = null
 				else {
@@ -310,11 +424,15 @@ object TextFormats {
 						if (contains("-+－＋−–—~～", before(text, vBoundary)) && dottedVersionBefore(text, vBoundary - 1)) value = null
 					}
 				}
+				if (value is IPv4Value && (contains("-+－＋−–—~～／", left) ||
+					left == ':'.code && !validColonLabel(text, start) ||
+					contains("-+－＋−–—~～_:：/／\\", right) ||
+					contains(".．", right) && end + 1 < text.length && (word(after(text, end + 1)) || contains("_.．", after(text, end + 1))))) value = null
 			}
 			if ((value is DateValue || value is DateTimeValue) && (contains("-+－＋−–—:=#", left) ||
 				contains("/\\:：-+－＋−–—=#", right) || right == 46 && end + 1 < text.length && word(after(text, end + 1)))) value = null
 			if (value is QuantityValue && (tail != null || contains("+-－−＋–—~～/／", preceding))) value = null
-			if (value != null && value !is NumberValue && value !is VersionValue &&
+			if (value != null && value !is NumberValue && value !is VersionValue && value !is IPv4Value &&
 				(contains("@%％‰/\\", left) || contains("@%％‰\\", right))) value = null
 			// A separated unit symbol is ambiguous; a following word is ordinary prose.
 			if (kind == "temperature" && raw.endsWith('°') && (contains("*×÷^=°", preceding) ||
@@ -403,6 +521,51 @@ object TextFormats {
 		return RangeValue(RangeNumberValue(first), RangeNumberValue(last))
 	}
 
+	private fun ipv4(raw: String): IPv4Value? {
+		if (raw.length !in 7..15 || raw.count { it == '.' } != 3) return null
+		val parts = raw.split('.')
+		return if (parts.size == 4 && parts.all { part -> part.length in 1..3 && part.all { it in '0'..'9' } && part.toInt() <= 255 }) IPv4Value(parts) else null
+	}
+
+	private fun ipv4Host(raw: String): HostMatch? {
+		val trimmedEnd: Int
+		val match = if (raw.first() in '0'..'9') {
+			val endpoint = ipv4Endpoint.matchEntire(raw) ?: return null
+			if (endpoint.groups[3] != null && endpoint.groupValues[3].toInt() > 32) return null
+			trimmedEnd = raw.length
+			endpoint
+		} else {
+			val schemeEnd = raw.indexOf("://")
+			if (schemeEnd <= 0) return null
+			val authStart = schemeEnd + 3
+			var authEnd = raw.length
+			for (i in authStart until raw.length) if (raw[i] in "/?#") { authEnd = i; break }
+			if (authStart >= authEnd) return null
+			val at = raw.indexOf('@', authStart).takeIf { it in authStart until authEnd } ?: -1
+			val hostStart = if (at >= 0) at + 1 else authStart
+			if (hostStart >= authEnd || raw[hostStart] !in '0'..'9') return null
+			trimmedEnd = trimUriEnd(raw, authStart)
+			val candidate = if (trimmedEnd == raw.length) raw else raw.substring(0, trimmedEnd)
+			ipv4Uri.find(candidate) ?: return null
+		}
+		if (match.groups[2] != null && match.groupValues[2].toInt() > 65535) return null
+		val host = match.groups[1]!!
+		return HostMatch(host.range.first, host.range.last + 1, ipv4(host.value) ?: return null, trimmedEnd)
+	}
+
+	private fun dotted(original: String, raw: String): Value? {
+		if ('.' !in raw) return null
+		val parts = raw.split('.')
+		if (parts.size < 3) return null
+		var ipv4Range = parts.size == 4
+		for (part in parts) {
+			if (part.isEmpty() || part.any { it !in '0'..'9' }) return null
+			if (ipv4Range && (part.length > 3 || part.toInt() > 255)) ipv4Range = false
+		}
+		if (ipv4Range) return if (original == raw) IPv4Value(parts) else null
+		return VersionValue(parts)
+	}
+
 	private fun version(raw: String, explicit: Boolean = false): VersionValue? {
 		val parts = raw.split('.')
 		if (parts.size < (if (explicit) 2 else 3) || parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
@@ -415,7 +578,7 @@ object TextFormats {
 		if (kind == "numberrange") return parseNumberRange(original, preceding)
 		val raw = Money.ascii(original)
 		if (kind in listOf("number", "date") && '.' in raw && versionContext.containsMatchIn(preceding)) return version(raw, true)
-		if (kind == "number") return if (numberPattern.matches(raw)) NumberValue(raw) else version(raw)
+		if (kind == "number") return if (numberPattern.matches(raw)) NumberValue(raw) else dotted(original, raw)
 		if (kind == "money") return Money.parse(original, currencies)
 		if (kind == "date") return if ('.' in raw) version(raw) else date(raw, preceding)
 		if (kind == "datetime") {

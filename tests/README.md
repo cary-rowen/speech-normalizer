@@ -8,6 +8,7 @@ This directory holds the Python `unittest` suite, language reading corpora (`cas
 
 | Module | Focus |
 | --- | --- |
+| `test_ipv4.py` | IPv4 octet thresholds, address/URI boundaries, rule selection and source offsets; handwritten `ipv4.tsv` shared with Kotlin and both hosts |
 | `test_normalizer.py` | Public API (`normalize`, `scan`, `read`), explicit values, offsets, rule selection, language corpora (`cases/*.json`), `decimals.tsv`, `versions.tsv` |
 | `test_boundaries.py` | Ordinary Chinese word boundaries, attached identifiers, URI protection, `invalid-clocks.txt` |
 | `test_data_units.py` | Attached data-unit suffixes, thresholds, identifier protection and span offsets |
@@ -30,7 +31,7 @@ For verifying built wheels and Maven artifacts independently of source checkouts
 | --- | --- |
 | `NumberWordsTest` | Chinese and English cardinal, ordinal and digit-spelling helpers |
 | `MoneyTest` | Shared `money.tsv` corpus and bounded long monetary inputs |
-| `SharedCorporaTest` | Shared `versions.tsv`, `decimals.tsv`, `invalid-clocks.txt`, `fallback.tsv`, `kotlin-money-widths.tsv` and `kotlin-readings.tsv` |
+| `SharedCorporaTest` | Shared `ipv4.tsv`, `versions.tsv`, `decimals.tsv`, `invalid-clocks.txt`, `fallback.tsv`, `kotlin-money-widths.tsv` and `kotlin-readings.tsv` |
 | `MoneyBoundariesTest` | Malformed money tails, punctuation/newline separation and Unicode money boundaries |
 | `ClockAndDateValidationTest` | Clock/duration tails, timezone/date validation, word/identifier boundaries and exhaustive clock/calendar grids |
 | `QuantityAndVersionBoundariesTest` | Quantity/percent chains, version ranges, mixed-width tokens, fullwidth percent and extreme quantities |
@@ -87,6 +88,7 @@ Language-specific JSON arrays (`en.json`, `zh.json`, `yue.json`) consumed by `te
 | --- | --- | --- | --- |
 | `rules-contract.tsv` | Handwritten | `input`, `zh-CN expected`, `en-US expected` | Python `test_rule_parity.py`, Kotlin `RuleParityTest` (host policy across thresholds 2, 4, 9, 17); input pool for `sync_rule_fixtures.py` |
 | `money.tsv` | Handwritten | `input`, `zh-CN expected`, `en-US expected` | Python `test_money_shared.py`, Kotlin `MoneyTest` (`money` rule only with `$`→USD, `¥`/`￥`→CNY, `£`→GBP); input pool for `sync_rule_fixtures.py` |
+| `ipv4.tsv` | Handwritten | `input`, `threshold`, `zh-CN expected`, `en-US expected` | Python `test_ipv4.py`, Kotlin `SharedCorporaTest`, NVDA and Android host tests; input pool for parity generation |
 | `versions.tsv` | Handwritten | `input`, `zh-CN expected`, `en-US expected` | Python `test_normalizer.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |
 | `decimals.tsv` | Handwritten | `input`, `spell_from`, `zh-CN expected`, `en-US expected` | Python `test_normalizer.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |
 | `fallback.tsv` | Handwritten | `spell_from`, `input` (expected unchanged, including wrapped punctuation) | Python `test_engine_fallback.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |

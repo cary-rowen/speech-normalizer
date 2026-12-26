@@ -1,0 +1,95 @@
+192.168.10.1	2	一 九 二 点 一 六 八 点 一 零 点 一	one nine two dot one six eight dot one zero dot one
+192.168.10.1	3	一 九 二 点 一 六 八 点 十 点 一	one nine two dot one six eight dot ten dot one
+192.168.10.1	4	一百九十二 点 一百六十八 点 十 点 一	one hundred ninety two dot one hundred sixty eight dot ten dot one
+0.255.20.2	4	零 点 二百五十五 点 二十 点 二	zero dot two hundred fifty five dot twenty dot two
+001.002.003.004	16	零 零 一 点 零 零 二 点 零 零 三 点 零 零 四	zero zero one dot zero zero two dot zero zero three dot zero zero four
+1.2.3.4	4	一 点 二 点 三 点 四	one dot two dot three dot four
+192.168.10.1:8080	3	一 九 二 点 一 六 八 点 十 点 一:8080	one nine two dot one six eight dot ten dot one:8080
+192.168.10.1:8080.	3	一 九 二 点 一 六 八 点 十 点 一:8080.	one nine two dot one six eight dot ten dot one:8080.
+192.168.10.1:0	3	一 九 二 点 一 六 八 点 十 点 一:0	one nine two dot one six eight dot ten dot one:0
+192.168.10.1:65535	3	一 九 二 点 一 六 八 点 十 点 一:65535	one nine two dot one six eight dot ten dot one:65535
+192.168.10.1/0	3	一 九 二 点 一 六 八 点 十 点 一/0	one nine two dot one six eight dot ten dot one/0
+192.168.10.1/24	3	一 九 二 点 一 六 八 点 十 点 一/24	one nine two dot one six eight dot ten dot one/24
+192.168.10.1/24.	3	一 九 二 点 一 六 八 点 十 点 一/24.	one nine two dot one six eight dot ten dot one/24.
+192.168.10.1/32	3	一 九 二 点 一 六 八 点 十 点 一/32	one nine two dot one six eight dot ten dot one/32
+IP:192.168.10.1	3	IP:一 九 二 点 一 六 八 点 十 点 一	IP:one nine two dot one six eight dot ten dot one
+IP:192.168.10.1:8080	3	IP:一 九 二 点 一 六 八 点 十 点 一:8080	IP:one nine two dot one six eight dot ten dot one:8080
+IP:192.168.10.1/24	3	IP:一 九 二 点 一 六 八 点 十 点 一/24	IP:one nine two dot one six eight dot ten dot one/24
+地址:192.168.10.1:8080	3	地址:一 九 二 点 一 六 八 点 十 点 一:8080	地址:one nine two dot one six eight dot ten dot one:8080
+地址:192.168.10.1/24	3	地址:一 九 二 点 一 六 八 点 十 点 一/24	地址:one nine two dot one six eight dot ten dot one/24
+http://192.168.10.1	3	http://一 九 二 点 一 六 八 点 十 点 一	http://one nine two dot one six eight dot ten dot one
+(http://192.168.10.1)	3	(http://一 九 二 点 一 六 八 点 十 点 一)	(http://one nine two dot one six eight dot ten dot one)
+(http://192.168.10.1:8080)	3	(http://一 九 二 点 一 六 八 点 十 点 一:8080)	(http://one nine two dot one six eight dot ten dot one:8080)
+（http://192.168.10.1）的设置	3	（http://一 九 二 点 一 六 八 点 十 点 一）的设置	（http://one nine two dot one six eight dot ten dot one）的设置
+http://192.168.10.1.	3	http://一 九 二 点 一 六 八 点 十 点 一.	http://one nine two dot one six eight dot ten dot one.
+http://192.168.10.1,	3	http://一 九 二 点 一 六 八 点 十 点 一,	http://one nine two dot one six eight dot ten dot one,
+http://192.168.10.1?	3	http://一 九 二 点 一 六 八 点 十 点 一?	http://one nine two dot one six eight dot ten dot one?
+http://192.168.10.1↑	3	http://一 九 二 点 一 六 八 点 十 点 一↑	http://one nine two dot one six eight dot ten dot one↑
+'http://192.168.10.1'	3	'http://一 九 二 点 一 六 八 点 十 点 一'	'http://one nine two dot one six eight dot ten dot one'
+[http://192.168.10.1:8080]	3	[http://一 九 二 点 一 六 八 点 十 点 一:8080]	[http://one nine two dot one six eight dot ten dot one:8080]
+version http://192.168.10.1/a	3	version http://一 九 二 点 一 六 八 点 十 点 一/a	version http://one nine two dot one six eight dot ten dot one/a
+版本：http://192.168.10.1/a	3	版本：http://一 九 二 点 一 六 八 点 十 点 一/a	版本：http://one nine two dot one six eight dot ten dot one/a
+https://192.168.10.1:8080/path/1.2.3.4?q=10.20.30.40#1234	3	https://一 九 二 点 一 六 八 点 十 点 一:8080/path/1.2.3.4?q=10.20.30.40#1234	https://one nine two dot one six eight dot ten dot one:8080/path/1.2.3.4?q=10.20.30.40#1234
+http://user:pass@192.168.10.1/24	3	http://user:pass@一 九 二 点 一 六 八 点 十 点 一/24	http://user:pass@one nine two dot one six eight dot ten dot one/24
+ftp://192.168.10.1/file1234.txt	3	ftp://一 九 二 点 一 六 八 点 十 点 一/file1234.txt	ftp://one nine two dot one six eight dot ten dot one/file1234.txt
+地址：192.168.10.1。	3	地址：一 九 二 点 一 六 八 点 十 点 一。	地址：one nine two dot one six eight dot ten dot one。
+😀（192.168.10.1）	3	😀（一 九 二 点 一 六 八 点 十 点 一）	😀（one nine two dot one six eight dot ten dot one）
+v192.168.10.1	4	v一 九 二 点 一 六 八 点 一 零 点 一	v one nine two dot one six eight dot one zero dot one
+version 192.168.10.1	4	version 一 九 二 点 一 六 八 点 一 零 点 一	version one nine two dot one six eight dot one zero dot one
+版本192.168.10.1	4	版本一 九 二 点 一 六 八 点 一 零 点 一	版本one nine two dot one six eight dot one zero dot one
+build: 192.168.10.1	4	build: 一 九 二 点 一 六 八 点 一 零 点 一	build: one nine two dot one six eight dot one zero dot one
+release 192.168.10.1	4	release 一 九 二 点 一 六 八 点 一 零 点 一	release one nine two dot one six eight dot one zero dot one
+-192.168.10.1	2	-192.168.10.1	-192.168.10.1
++192.168.10.1	2	+192.168.10.1	+192.168.10.1
+file-192.168.10.1	2	file-192.168.10.1	file-192.168.10.1
+a192.168.10.1	2	a192.168.10.1	a192.168.10.1
+192.168.10.1a	2	192.168.10.1a	192.168.10.1a
+192.168.10.1.txt	2	192.168.10.1.txt	192.168.10.1.txt
+192.168.10.1..txt	2	192.168.10.1..txt	192.168.10.1..txt
+192.168.10.1:65536	2	192.168.10.1:65536	192.168.10.1:65536
+192.168.10.1:999999	2	192.168.10.1:999999	192.168.10.1:999999
+192.168.10.1:80:90	2	192.168.10.1:80:90	192.168.10.1:80:90
+192.168.10.1:80/path	2	192.168.10.1:80/path	192.168.10.1:80/path
+192.168.10.1/33	2	192.168.10.1/33	192.168.10.1/33
+192.168.10.1/999	2	192.168.10.1/999	192.168.10.1/999
+192.168.10.1:80/24	2	192.168.10.1:80/24	192.168.10.1:80/24
+192.168.10.1/24foo	2	192.168.10.1/24foo	192.168.10.1/24foo
+version 192.168.10.1:80	2	version 192.168.10.1:80	version 192.168.10.1:80
+1.2.3.4-v1.2.5	2	1.2.3.4-v1.2.5	1.2.3.4-v1.2.5
+192.168.10.1-192.168.10.2	2	192.168.10.1-192.168.10.2	192.168.10.1-192.168.10.2
+/tmp/192.168.10.1	2	/tmp/192.168.10.1	/tmp/192.168.10.1
+http://example.com/192.168.10.1	2	http://example.com/192.168.10.1	http://example.com/192.168.10.1
+http://256.168.10.1	2	http://256.168.10.1	http://256.168.10.1
+http://192.168.10.1:65536/	2	http://192.168.10.1:65536/	http://192.168.10.1:65536/
+http://192.168.10.1.example.com	2	http://192.168.10.1.example.com	http://192.168.10.1.example.com
+user@192.168.10.1.com	2	user@192.168.10.1.com	user@192.168.10.1.com
+::ffff:192.168.10.1	2	::ffff:192.168.10.1	::ffff:192.168.10.1
+2001:db8::1	2	2001:db8::1	2001:db8::1
+192.168.１.1	2	192.168.１.1	192.168.１.1
+１９２.１６８.１０.１	2	１９２.１６８.１０.１	１９２.１６８.１０.１
+192．168．10．1	2	192．168．10．1	192．168．10．1
+192.168.10.1/24/1234	2	192.168.10.1/24/1234	192.168.10.1/24/1234
+192.168.10.1/08	2	192.168.10.1/08	192.168.10.1/08
+192.168.10.1:080	2	192.168.10.1:080	192.168.10.1:080
+http://192.168.10.1:080/	2	http://192.168.10.1:080/	http://192.168.10.1:080/
+192.168.10.1:8080.txt	2	192.168.10.1:8080.txt	192.168.10.1:8080.txt
+192.168.10.1/24.txt	2	192.168.10.1/24.txt	192.168.10.1/24.txt
+192.168.10.1:8080１	2	192.168.10.1:8080１	192.168.10.1:8080１
+192.168.10.1/24１	2	192.168.10.1/24１	192.168.10.1/24１
+192.168.10.1:8080＋1	2	192.168.10.1:8080＋1	192.168.10.1:8080＋1
+192.168.10.1/24／2	2	192.168.10.1/24／2	192.168.10.1/24／2
+192.168.10.1:8080–192.168.10.2:8080	2	192.168.10.1:8080–192.168.10.2:8080	192.168.10.1:8080–192.168.10.2:8080
+192.168.1.1＋1	2	192.168.1.1＋1	192.168.1.1＋1
+192.168.1.1－1	2	192.168.1.1－1	192.168.1.1－1
+192.168.1.1−1	2	192.168.1.1−1	192.168.1.1−1
+192.168.1.1—1	2	192.168.1.1—1	192.168.1.1—1
+—192.168.1.1	2	—192.168.1.1	—192.168.1.1
+192.168.1.1／24	3	192.168.1.1／24	192.168.1.1／24
+1／192.168.1.1	2	1／192.168.1.1	1／192.168.1.1
+dead:192.168.10.1:8080	2	dead:192.168.10.1:8080	dead:192.168.10.1:8080
+:192.168.10.1	2	:192.168.10.1	:192.168.10.1
+foo:bar:192.168.10.1:8080	2	foo:bar:192.168.10.1:8080	foo:bar:192.168.10.1:8080
+$192.168.10.1:8080	2	$192.168.10.1:8080	$192.168.10.1:8080
+192.168.10.1/24%	2	192.168.10.1/24%	192.168.10.1/24%
+https://example.com/?redirect=http://192.168.10.1	2	https://example.com/?redirect=http://192.168.10.1	https://example.com/?redirect=http://192.168.10.1
+http://example.com/?email=a@192.168.10.1	2	http://example.com/?email=a@192.168.10.1	http://example.com/?email=a@192.168.10.1

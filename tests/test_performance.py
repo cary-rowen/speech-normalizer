@@ -88,6 +88,30 @@ class PerformanceTests(unittest.TestCase):
 			)
 		self.assertLess(perf_counter() - start, 5)
 
+	def test_long_address_and_url_candidates_stay_linear(self):
+		start = perf_counter()
+		for text in (
+			"https://example.org/a1234?q=1234 " * 1000,
+			"192.168.10.1:" + "9" * 32000,
+			"https://" + "a" * 32000 + "/192.168.10.1",
+			"a" * 32000 + ":192.168.10.1:8080",
+		):
+			self.assertEqual(
+				text,
+				normalize(text, "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True),
+			)
+		self.assertEqual(
+			"一 点 二 点 三 点 九 九 九 九..5 " * 1000,
+			normalize(
+				"1.2.3.9999..5 " * 1000,
+				"zh-CN",
+				spell_from=2,
+				preserve_integers=True,
+				preserve_unicode_numbers=True,
+			),
+		)
+		self.assertLess(perf_counter() - start, 5)
+
 
 if __name__ == "__main__":
 	unittest.main()
