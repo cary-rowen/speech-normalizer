@@ -8,7 +8,13 @@ from kotlin_regex import ascii_case_groups
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
-from speech_normalizer.money import TOKEN, ENDPOINT, ANY_ENDPOINT, SEPARATOR, SCALES, INVALID_TAIL, SPACE  # noqa: E402
+from speech_normalizer.money import (  # noqa: E402
+	TOKEN,
+	ENDPOINT,
+	SCALES,
+	INVALID_TAIL,
+	HORIZONTAL_SPACE as SOURCE_HORIZONTAL,
+)
 from speech_normalizer.currencies import CURRENCY_ALIASES, SYMBOL_CURRENCIES  # noqa: E402
 
 
@@ -18,17 +24,19 @@ def literal(value):
 
 # Android ICU does not support Java's UNICODE_CHARACTER_CLASS flag.
 WHITESPACE = r"[\t-\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
-HORIZONTAL_SPACE = r"[\t\u001f \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*"
+HORIZONTAL_SPACE = r"[\t\u001f \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]"
 
 
 def pattern(value):
-	return literal(
+	translated = (
 		ascii_case_groups(value)
-		.replace(SPACE, HORIZONTAL_SPACE)
+		.replace(SOURCE_HORIZONTAL, HORIZONTAL_SPACE)
 		.replace(r"[^\W\d_]", r"[\p{L}\p{Nl}\p{No}]")
 		.replace(r"\d", r"\p{Nd}")
 		.replace(r"\s", WHITESPACE)
 	)
+	assert not re.search(r"\\[sSdDwWbv]", translated), "Untranslated Python Unicode character class"
+	return literal(translated)
 
 
 lines = [
@@ -37,11 +45,10 @@ lines = [
 	"",
 	"internal object MoneyGrammar {",
 	f"\tconst val whitespace = {literal(WHITESPACE)}",
-	f"\tconst val horizontalSpace = {literal(HORIZONTAL_SPACE)}",
+	f"\tconst val horizontalSpace = {literal(HORIZONTAL_SPACE + '*')}",
 	f"\tconst val token = {pattern(TOKEN)}",
 	f"\tconst val invalidTail = {pattern(INVALID_TAIL)}",
 	f"\tconst val endpoint = {pattern(ENDPOINT)}",
-	f"\tconst val range = {pattern('(' + ANY_ENDPOINT + ')' + SEPARATOR + '(' + ANY_ENDPOINT + ')')}",
 	"\tval aliases = mapOf("
 	+ ", ".join(literal(k) + " to " + literal(v) for k, v in CURRENCY_ALIASES.items() if v)
 	+ ")",
@@ -61,10 +68,10 @@ if "--check" in sys.argv:
 	assert path.read_text(encoding="utf-8") == text, "Run tools/sync_money_grammar.py"
 	whitespace = re.compile(WHITESPACE)
 	assert all(bool(whitespace.fullmatch(chr(cp))) == chr(cp).isspace() for cp in range(0x110000))
-	horizontal, source_horizontal = re.compile(HORIZONTAL_SPACE), re.compile(SPACE)
+	horizontal, source_horizontal = re.compile(HORIZONTAL_SPACE), re.compile(SOURCE_HORIZONTAL)
 	assert all(
 		bool(horizontal.fullmatch(chr(cp))) == bool(source_horizontal.fullmatch(chr(cp)))
 		for cp in range(0x110000)
 	)
 else:
-	path.write_text(text, encoding="utf-8")
+	path.write_text(text, encoding="utf-8", newline="\n")

@@ -3,14 +3,14 @@
 Convert numbers, amounts, dates and times into text for a speech engine.
 Python supports Mandarin, Cantonese and US English. Kotlin/JVM supports Mandarin and US English without an Android dependency.
 
-The library recognizes expressions and supplies readings. Your application owns voice selection, punctuation pronunciation, synthesis and playback. Ambiguous input such as `08:05` stays unchanged; use an explicit value when your application knows its meaning.
+The library recognizes explicit expressions and supplies readings. Your application owns voice selection, punctuation pronunciation, synthesis and playback. Ambiguous input such as `08:05`, `3-14`, or `03/04/2026` is not guessed as a clock, range or date: its fields follow the ordinary number policy (in host mode with `preserve_integers=True`, short integers stay unchanged). Use an explicit value when your application knows the meaning.
 
 ## Python
 
 Requires Python 3.11 or later. There are no runtime dependencies.
 
 ```sh
-python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.7
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.2.0
 ```
 
 The public package index requires no account or token. Pin the version in your dependency file. For development from a checkout, run `python -m pip install -e ".[dev]"`.
@@ -22,6 +22,8 @@ The public package index requires no account or token. Pin the version in your d
 >>> normalize("08:05 AM", "zh-CN")
 '上午八点零五分'
 >>> normalize("08:05", "zh-CN")
+'零 八:零 五'
+>>> normalize("08:05", "zh-CN", spell_from=4, preserve_integers=True)
 '08:05'
 >>> read(Time(8, 5), "zh-CN")
 '八点零五分'
@@ -49,7 +51,7 @@ mavenCentral()
 
 // Consuming module's build.gradle.kts
 dependencies {
-	implementation("io.github.cary-rowen:speech-normalizer:0.1.7")
+	implementation("io.github.cary-rowen:speech-normalizer:0.2.0")
 }
 ```
 

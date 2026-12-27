@@ -5,16 +5,16 @@
 Install a pinned wheel from the public index:
 
 ```sh
-python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.1.7
+python -m pip install --index-url https://cary-rowen.github.io/speech-normalizer/simple/ speech-normalizer==0.2.0
 ```
 
 For a requirements file that also uses PyPI dependencies, use a direct wheel URL without changing its package index:
 
 ```text
-speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.1.7/speech_normalizer-0.1.7-py3-none-any.whl
+speech-normalizer @ https://cary-rowen.github.io/speech-normalizer/packages/0.2.0/speech_normalizer-0.2.0-py3-none-any.whl
 ```
 
-No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.1.7.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
+No login or registry token is required. Each version's [source commit and SHA-256 manifest](https://cary-rowen.github.io/speech-normalizer/releases/0.2.0.json) covers both Python and Kotlin artifacts. Pin the same version on both platforms. These packages are hosted on GitHub Pages; they are not PyPI or Maven Central releases.
 
 Source installations remain supported: `python -m pip install .`, or a Git dependency pinned to a full commit hash.
 
@@ -38,11 +38,11 @@ read(value, locale, *, spell_from=17, preserve_integers=False,
 | --- | --- |
 | `locale` | An exact supported tag from the table below. It selects output wording, not the input date convention or currency. |
 | `currencies` | A symbol-to-code mapping, such as `{"$": "USD", "¥": "CNY"}`. Explicit compatible currency labels take precedence. An unresolved symbol leaves the amount unchanged. |
-| `spell_from` | Integer digit count at which ordinary numbers and individual IPv4 octets spell their digits. Commas and signs do not count. Defaults to 17; fractional and version digits always spell, while money/date/time wording is independent. |
+| `spell_from` | Integer digit count at which ordinary numbers, unlabeled dotted numbers (`DottedNumber`), and individual IPv4 octets spell their digits. Commas and signs do not count. Defaults to 17; fractional and explicit `Version` digits always spell, while money/date/time/percent/temperature wording is independent. |
 | `preserve_integers` | Leave ordinary integers below the threshold unchanged, including leading zeros. With the default `False`, read them as numbers and spell leading-zero forms. |
 | `preserve_unicode_numbers` | Preserve unsupported Unicode and mixed-width numeric forms. Explicitly supported Unicode money still normalizes. Set `True` to match Kotlin's policy. |
 | `enabled_rules` | `None` for all rules; a collection for selected rules; an empty collection to keep all text. Python only. |
-| `spell_digits` | Optional callback `(digits: str) -> str` called with each nonempty ASCII digit sequence (`[0-9]+`) that is spelled digit by digit (over-threshold or >16-digit integers, fractional digits, version components, spelled IPv4 octets, and Chinese/Cantonese date years). Cardinal/ordinal quantities and preserved text are not passed to the callback. Defaults to `None` (built-in language words). |
+| `spell_digits` | Optional callback `(digits: str) -> str` called with each nonempty ASCII digit sequence (`[0-9]+`) that is spelled digit by digit (over-threshold or >16-digit integers, fractional digits, explicit `Version` components, spelled `DottedNumber` and `IPv4` segments, and Chinese/Cantonese date years). Cardinal/ordinal quantities and preserved text are not passed to the callback. Defaults to `None` (built-in language words). |
 
 ```pycon
 >>> from speech_normalizer import normalize
@@ -70,7 +70,15 @@ Available names: `number`, `version`, `ipv4`, `money`, `date`, `time`, `duration
 
 ```
 
-A disabled expression remains whole; its digits are not reconsidered under another rule. `datetime` controls the entire date-time. `time_range` and `progress` remain accepted names for compatibility, but automatic recognition currently preserves those ambiguous forms. `read` is independent of rule selection.
+A disabled expression remains whole; its digits are not reconsidered under another rule. `datetime` controls the entire date-time.
+
+Version 0.2.0 narrows automatic recognition. Existing value types, `read(...)` and rule names remain available. The following scanning changes are intentional:
+
+- Unlabeled three-or-more-segment dotted numbers (such as `0.1.12` and bare `192.168.10.1`) yield `DottedNumber` under the `number` rule, not `version` or `ipv4`.
+- `ipv4` applies only to explicit network contexts (URI hosts and canonical `:port` / `/prefix` endpoints, rejecting multi-digit leading zeros).
+- `version` applies only to explicitly labeled versions (`v`, `version`, `build`, `release`, `版本`), which keep digit-by-digit reading.
+- Automatic scanning no longer infers free-text `Pair` ranges, keyword-driven `duration` or `ratio`, `time_range`, `progress`, or year-last dates. The `duration`, `ratio`, `time_range` and `progress` rule names remain accepted in `ALL_RULES` for API compatibility.
+- Callers that pass a narrow `enabled_rules` subset (for example `{"ipv4"}`, `{"version"}`, `{"duration"}` or `{"ratio"}`) will see fewer automatic matches than before; use `number` for unlabeled dotted numbers and bare colon/date fields, or call `read` with explicit values. `read` is independent of rule selection.
 
 ### Supply known semantics
 
@@ -91,7 +99,7 @@ Use decimal strings rather than binary floating-point values. Dates use one-base
 
 ```
 
-The [value types](../speech_normalizer/values.py) also include `Number`, `IPv4`, `DateTime`, `Percent`, `Temperature` and `Ratio`. `Pair` joins time, duration, money, percent or number values with `"to"` or `"of"`. Supplying a value asserts its meaning; it does not ask the recognizer to infer that meaning from text.
+The [value types](../speech_normalizer/values.py) also include `Number`, `DottedNumber`, `IPv4`, `DateTime`, `Percent`, `Temperature` and `Ratio`. `Pair` joins time, duration, money, percent or number values with `"to"` or `"of"`. Supplying a value asserts its meaning; it does not ask the recognizer to infer that meaning from text.
 
 ### Keep source ranges
 
@@ -115,9 +123,11 @@ For example, a host can render recognized values while retaining the original ra
 ... 	cursor = span.end
 >>> output.append(source[cursor:])
 >>> "".join(output)
-'💬 twelve US dollars five cents; 08:05'
+'💬 twelve US dollars five cents; zero eight:zero five'
 
 ```
+
+In the default Python mode above (`preserve_integers=False`), the bare colon fields `08` and `05` follow ordinary number policy and spell leading zeros. With host-style `preserve_integers=True` and `spell_from=4` (matching Kotlin below), `08:05` stays unchanged while `USD 12.05` still normalizes.
 
 Python offsets count Unicode code points. If passing them to an API using UTF-16, convert against the original source: `len(source[:offset].encode("utf-16-le")) // 2`. Rendering changes text length; output indices cannot replace source indices.
 
@@ -139,7 +149,7 @@ dependencyResolutionManagement {
 Add the dependency inside the consuming module's `dependencies` block:
 
 ```kotlin
-implementation("io.github.cary-rowen:speech-normalizer:0.1.7")
+implementation("io.github.cary-rowen:speech-normalizer:0.2.0")
 ```
 
 The artifact includes Kotlin metadata and a sources JAR. It targets Java 17 and is compiled with Kotlin 2.3.20; the consumer check uses that compiler and Gradle 9.1.0. Android applications targeting API levels below 26 need core library desugaring for `java.time`. The library has no Android framework dependency. Keep the host's Java and Kotlin bytecode targets aligned at 17.
@@ -182,7 +192,7 @@ In an Android module, put the Java compatibility settings in `android.compileOpt
 
 `TextFormats.normalize(text, chinese, spellFrom = 17, currencies = emptyMap())` returns a complete string; an overload also accepts `spellDigits: ((String) -> String)?` to customize spelled ASCII digit sequences (`[0-9]+`) without affecting cardinal quantities or preserved text. `chinese = true` selects Mandarin and `false` selects US English. Its policy matches Python with both `preserve_integers=True` and `preserve_unicode_numbers=True`.
 
-For custom routing, `TextFormats.find(text, currencies)` returns ordered `Match` objects with UTF-16 `start`/`end` offsets. It deliberately omits ordinary integers: leave them to the engine or apply the host's digit threshold in the gaps. Use `normalize` if that custom handling is unnecessary.
+For custom routing, `TextFormats.find(text, currencies)` returns ordered `Match` objects with UTF-16 `start`/`end` offsets. Standalone ordinary integers are omitted: leave them to the engine or apply the host's digit threshold in the gaps. Ordinary-number pieces of separator expressions are included, so the host can preserve their source offsets and the intervening punctuation. Use `normalize` if that custom handling is unnecessary.
 
 ```kotlin
 val source = "💬 USD 12.05; 08:05"

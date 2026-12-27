@@ -1,8 +1,9 @@
-4	12.34...１	十二 点 三 四...１	twelve point three four...１
-4	0.1.12...１	零 点 一 点 一 二...１	zero dot one dot one two...１
-4	2026.03.05...１	二 零 二 六 点 零 三 点 零 五...１	two zero two six dot zero three dot zero five...１
-4	12.34..56．78	十二 点 三 四..56．78	twelve point three four..56．78
-4	12.34,,５	十二 点 三 四,,５	twelve point three four,,５
+4	12.34...１	12.34...１	12.34...１
+4	12.34... １	十二 点 三 四... １	twelve point three four... １
+4	0.1.12...１	0.1.12...１	0.1.12...１
+4	2026.03.05...１	2026.03.05...１	2026.03.05...１
+4	12.34..56．78	12.34..56．78	12.34..56．78
+4	12.34,,５	12.34,,５	12.34,,５
 9	1234..５	1234..５	1234..５
 9	It rose 50%. 2026 was great.	It rose 百分之五十. 2026 was great.	It rose fifty percent. 2026 was great.
 9	Save 20%. 50% off!	Save 百分之二十. 百分之五十 off!	Save twenty percent. fifty percent off!
@@ -30,36 +31,118 @@
 9	50% 25℃	百分之五十 二十五摄氏度	fifty percent twenty five degrees Celsius
 9	50% 12点30分	百分之五十 十二点三十分	fifty percent twelve thirty
 9	50% .5	百分之五十 零 点 五	fifty percent zero point five
-9	app2-0.1.12.zip	app2-零 点 一 点 一 二.zip	app2-zero dot one dot one two.zip
+9	app2-0.1.12.zip	app2-0.1.12.zip	app2-0.1.12.zip
 9	时间：12点30分	时间：十二点三十分	时间：twelve thirty
 9	50%:12点30分	百分之五十:十二点三十分	fifty percent:twelve thirty
-9	duration:12:30	duration:十二分三十秒	duration:twelve minutes thirty seconds
-9	¥1—¥2	一元至二元	one yuan to two yuan
+2	duration:12:30	duration:一 二:三 零	duration:one two:three zero
+9	duration:12:30	duration:12:30	duration:12:30
+9	¥1—¥2	一元—二元	one yuan—two yuan
 9	1.5KiB/s	一 点 五KiB/s	one point five KiB/s
 9	Release - v1.2.3	Release - v一 点 二 点 三	Release - v one dot two dot three
 9	foo-v1.2.3	foo-v一 点 二 点 三	foo-v one dot two dot three
 9	1.2-v1.3	一 点 二-v一 点 三	one point two-v one dot three
-9	app1.2-v1.3.zip	app1.2-v一 点 三.zip	app1.2-v one dot three.zip
-9	duration:12:30, 50%	duration:十二分三十秒, 百分之五十	duration:twelve minutes thirty seconds, fifty percent
-9	duration:12:30. 50%	duration:十二分三十秒. 百分之五十	duration:twelve minutes thirty seconds. fifty percent
+9	app1.2-v1.3.zip	app1.2-v1.3.zip	app1.2-v1.3.zip
+9	duration:12:30, 50%	duration:12:30, 百分之五十	duration:12:30, fifty percent
+9	duration:12:30. 50%	duration:12:30. 百分之五十	duration:12:30. fifty percent
 9	12点30分, 50%	十二点三十分, 百分之五十	twelve thirty, fifty percent
-2	10-20	十至二十	ten to twenty
-2	10–20%	百分之十至百分之二十	ten percent to twenty percent
-2	14–3%	百分之十四至百分之三	fourteen percent to three percent
-2	10–3	十至三	ten to three
-9	Pages 10-20: 30 items	Pages 十至二十: 30 items	Pages ten to twenty: 30 items
+2	10-20	一 零-二 零	one zero-two zero
+2	10–20%	一 零–二 零%	one zero–two zero%
+2	14–3%	一 四–3%	one four–3%
+2	10–3	一 零–3	one zero–3
+9	Pages 10-20: 30 items	Pages 10-20: 30 items	Pages 10-20: 30 items
 9	Phase 1 - 2026-03-04	Phase 1 - 二 零 二 六年三月四日	Phase 1 - March fourth two thousand twenty six
-9	3–14%—见下文	百分之三至百分之十四—见下文	three percent to fourteen percent—见下文
-9	3–14%——见下文	百分之三至百分之十四——见下文	three percent to fourteen percent——见下文
-9	3–14年	三至十四年	three to fourteen年
-4	0.1.12-1	零 点 一 点 一 二-1	zero dot one dot one two-1
-4	1.2.3-4	一 点 二 点 三-4	one dot two dot three-4
-4	version 1.2.3-4	version 一 点 二 点 三-4	version one dot two dot three-4
-9	1.2.3-20260101	一 点 二 点 三-20260101	one dot two dot three-20260101
-4	version 1.2-1	version 一 点 二-1	version one dot two-1
-4	version 1.2-3	version 一 点 二-3	version one dot two-3
-4	build 2.0-100	build 二 点 零-100	build two dot zero-100
-4	release 1.0-2	release 一 点 零-2	release one dot zero-2
-4	版本1.2-3	版本一 点 二-3	版本one dot two-3
-4	v 1.2-1	v 一 点 二-1	v one dot two-1
-4	v:1.2-1	v:一 点 二-1	v:one dot two-1
+2	3–14%—见下文	3–一 四%—见下文	3–one four%—见下文
+9	3–14%—见下文	3–14%—见下文	3–14%—见下文
+2	3–14%——见下文	3–一 四%——见下文	3–one four%——见下文
+9	3–14%——见下文	3–14%——见下文	3–14%——见下文
+2	3–14年	3–一 四年	3–one four年
+9	3–14年	3–14年	3–14年
+4	0.1.12-1	0.1.12-1	0.1.12-1
+4	1.2.3-4	1.2.3-4	1.2.3-4
+4	version 1.2.3-4	version 1.2.3-4	version 1.2.3-4
+9	1.2.3-20260101	1.2.3-20260101	1.2.3-20260101
+4	version 1.2-1	version 1.2-1	version 1.2-1
+4	version 1.2-3	version 1.2-3	version 1.2-3
+4	build 2.0-100	build 2.0-100	build 2.0-100
+4	release 1.0-2	release 1.0-2	release 1.0-2
+4	版本1.2-3	版本1.2-3	版本1.2-3
+4	v 1.2-1	v 1.2-1	v 1.2-1
+4	v:1.2-1	v:1.2-1	v:1.2-1
+2	0.1.12	零 点 一 点 一 二	zero dot one dot one two
+4	0.1.12	零 点 一 点 十二	zero dot one dot twelve
+2	2026.12.16	二 零 二 六 点 一 二 点 一 六	two zero two six dot one two dot one six
+4	2026.12.16	二 零 二 六 点 十二 点 十六	two zero two six dot twelve dot sixteen
+9	2026.12.16	二千零二十六 点 十二 点 十六	two thousand twenty six dot twelve dot sixteen
+4	03.04.2026	零 三 点 零 四 点 二 零 二 六	zero three dot zero four dot two zero two six
+9	03.04.2026	零 三 点 零 四 点 二千零二十六	zero three dot zero four dot two thousand twenty six
+4	2026.02.30	二 零 二 六 点 零 二 点 三十	two zero two six dot zero two dot thirty
+9	2026.02.30	二千零二十六 点 零 二 点 三十	two thousand twenty six dot zero two dot thirty
+2	时长1時30分	时长1時三 零分	时长1時three zero分
+4	时长1時30分	时长1時30分	时长1時30分
+2	耗时1时30分	耗时1时三 零分	耗时1时three zero分
+4	耗时1时30分	耗时1时30分	耗时1时30分
+2	countdown 01:30	countdown 零 一:三 零	countdown zero one:three zero
+4	countdown 01:30	countdown 01:30	countdown 01:30
+2	08:05	零 八:零 五	zero eight:zero five
+4	08:05	08:05	08:05
+2	29/02/2024	二 九/零 二/二 零 二 四	two nine/zero two/two zero two four
+4	29/02/2024	29/02/二 零 二 四	29/02/two zero two four
+9	29/02/2024	29/02/2024	29/02/2024
+2	03/04/2026	零 三/零 四/二 零 二 六	zero three/zero four/two zero two six
+4	03/04/2026	03/04/二 零 二 六	03/04/two zero two six
+9	03/04/2026	03/04/2026	03/04/2026
+2	1:23:45:67	1:二 三:四 五:六 七	1:two three:four five:six seven
+2	12:30:99	一 二:三 零:九 九	one two:three zero:nine nine
+2	12:300	一 二:三 零 零	one two:three zero zero
+2	9999:12:30	九 九 九 九:一 二:三 零	nine nine nine nine:one two:three zero
+2	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–14%。	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–一 四%。	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–one four%。
+4	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–14%。	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–14%。	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–14%。
+2	3–14%	3–一 四%	3–one four%
+2	3-14%	3-一 四%	3-one four%
+2	3 – 14%	3 – 一 四%	3 – one four%
+2	3– 14%	3– 一 四%	3– one four%
+2	3 –14%	3 –一 四%	3 –one four%
+2	3.5–14.2%	三 点 五–一 四 点 二%	three point five–one four point two%
+4	3.5–14.2%	三 点 五–十四 点 二%	three point five–fourteen point two%
+2	3.5-14.2%	三 点 五-一 四 点 二%	three point five-one four point two%
+2	-3–14%	-3–一 四%	-3–one four%
+2	-10–-2%	负一 零–-2%	minus one zero–-2%
+2	3–14‰	3–一 四‰	3–one four‰
+2	3-14	3-一 四	3-one four
+2	50-80	五 零-八 零	five zero-eight zero
+2	3–14	3–一 四	3–one four
+2	3– 14	3– 一 四	3– one four
+2	3 –14	3 –一 四	3 –one four
+2	3.5-14.2	三 点 五-一 四 点 二	three point five-one four point two
+4	3.5-14.2	三 点 五-十四 点 二	three point five-fourteen point two
+2	1,000-2,000	一 零 零 零-二 零 零 零	one zero zero zero-two zero zero zero
+9	1,000-2,000	1,000-2,000	1,000-2,000
+2	1000–2000	一 零 零 零–二 零 零 零	one zero zero zero–two zero zero zero
+9	1000–2000	1000–2000	1000–2000
+2	-5–10	-5–一 零	-5–one zero
+2	-10–-2	负一 零–-2	minus one zero–-2
+2	10-20KB/s	一 零-二 零KB/s	one zero-two zero KB/s
+2	3 - 14%	3 - 一 四%	3 - one four%
+2	50-80元/人	五 零-八 零元/人	five zero-eight zero元/人
+2	10-18°	一 零-一 八°	one zero-one eight°
+2	30-40°	三 零-四 零°	three zero-four zero°
+2	-10–-5°	负一 零–-5°	minus one zero–-5°
+9	0℃-5℃	零摄氏度-五摄氏度	zero degrees Celsius-five degrees Celsius
+2	10% -20%	百分之十 -百分之二十	ten percent -twenty percent
+2	10℃–20.5℃	十摄氏度–二十 点 五摄氏度	ten degrees Celsius–twenty point five degrees Celsius
+2	20.5 %-10.5%	百分之二十 点 五-百分之十 点 五	twenty point five percent-ten point five percent
+2	2000 %-1000%	百分之二千-百分之一千	two thousand percent-one thousand percent
+2	1000 ℃-2000℃	一千摄氏度-二千摄氏度	one thousand degrees Celsius-two thousand degrees Celsius
+2	10% - -20%	百分之十 - 负百分之二十	ten percent - minus twenty percent
+2	付¥50到2号窗口	付五十元到2号窗口	付fifty yuan到2号窗口
+2	5000 至 1万元	五 零 零 零 至 一万元	five zero zero zero 至 ten thousand yuan
+9	5000 至 1万元	5000 至 一万元	5000 至 ten thousand yuan
+2	5000 到 1万元	五 零 零 零 到 一万元	five zero zero zero 到 ten thousand yuan
+2	100.50元至12月31日	一百元五角至十二月三十一日	one hundred yuan fifty fen至December thirty first
+2	100元至12月31日	一百元至十二月三十一日	one hundred yuan至December thirty first
+2	人民币 100.50至12月31日	一百元五角至十二月三十一日	one hundred yuan fifty fen至December thirty first
+2	100.50元至200元件	一百元五角至二 零 零元件	one hundred yuan fifty fen至two zero zero元件
+9	100.50元至200元件	一百元五角至200元件	one hundred yuan fifty fen至200元件
+2	¥1—- ¥2至 ¥3	¥1—- ¥2至 三元	¥1—- ¥2至 three yuan
+2	¥1—- ¥2万 到 ¥3	¥1—- ¥2万 到 三元	¥1—- ¥2万 到 three yuan
+2	08：05	零 八：零 五	zero eight：zero five

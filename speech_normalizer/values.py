@@ -25,6 +25,17 @@ class Version:
 
 
 @dataclass(frozen=True, slots=True)
+class DottedNumber:
+	"""Three or more unlabeled digit groups; each follows the ordinary spelling threshold."""
+
+	parts: tuple[str, ...]
+
+	def __post_init__(self) -> None:
+		if len(self.parts) < 3 or not all(part.isascii() and part.isdecimal() for part in self.parts):
+			raise ValueError("A dotted number needs at least three nonempty ASCII digit groups")
+
+
+@dataclass(frozen=True, slots=True)
 class IPv4:
 	"""Four decimal octets, preserving leading zeros for digit spelling."""
 
@@ -153,7 +164,19 @@ class Pair:
 
 
 Value = (
-	Number | Version | IPv4 | Money | Date | Time | DateTime | Duration | Percent | Temperature | Ratio | Pair
+	Number
+	| DottedNumber
+	| Version
+	| IPv4
+	| Money
+	| Date
+	| Time
+	| DateTime
+	| Duration
+	| Percent
+	| Temperature
+	| Ratio
+	| Pair
 )
 
 

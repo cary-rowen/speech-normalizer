@@ -9,10 +9,15 @@ class MoneyBoundaryTests(unittest.TestCase):
 	def test_malformed_money_tail_consumes_complete_endpoints(self):
 		for prefix in ("¥", "USD ", "-¥", "+USD "):
 			for operand in ("-2", "2万", "2万元", "2 million USD", "2百万", "2m"):
-				for separator in ("—", "至", " 到 "):
+				text = "¥1—- " + prefix + operand + "— ¥3"
+				self.assertEqual(text, normalize(text, "en-US", currencies={"¥": "CNY"}))
+				for separator in ("至", " 到 "):
 					text = "¥1—- " + prefix + operand + separator + " ¥3"
-					self.assertEqual(text, normalize(text, "en-US", currencies={"¥": "CNY"}))
-		self.assertEqual("一元至二元", normalize("¥1—¥2", "zh-CN", currencies={"¥": "CNY"}))
+					self.assertEqual(
+						"¥1—- " + prefix + operand + separator + " three yuan",
+						normalize(text, "en-US", currencies={"¥": "CNY"}),
+					)
+		self.assertEqual("一元—二元", normalize("¥1—¥2", "zh-CN", currencies={"¥": "CNY"}))
 		self.assertEqual(
 			"¥1—- ¥2万\n百分之五十", normalize("¥1—- ¥2万\n50%", "zh-CN", currencies={"¥": "CNY"})
 		)
@@ -55,7 +60,7 @@ class MoneyBoundaryTests(unittest.TestCase):
 			for source, expected in (
 				("价格 USD{0}12.50", "价格 十二美元五十美分"),
 				("100{0}元", "一百元"),
-				("满 100{0}-20元", "满 100{0}-20元"),
+				("满 100{0}-20元", "满 一 零 零{0}-二 零元"),
 				("100{0}-$20", "100{0}-$20"),
 				("5000{0}～{0}1万元", "5000{0}～{0}1万元"),
 			):
@@ -83,19 +88,26 @@ class MoneyBoundaryTests(unittest.TestCase):
 				text = "¥100" + newline + source
 				self.assertEqual(
 					normalize(text, "zh-CN", currencies={"¥": "CNY"}, spell_from=2, preserve_integers=True),
-					"¥100" + newline + expected,
+					"一百元" + newline + expected,
 				)
 
 	def test_unicode_money_boundaries_and_invalid_groups(self):
 		currencies = {"¥": "CNY", "$": "USD", "£": "GBP"}
 		spaces = ("", " ", "\t", "\u00a0", "\u202f", "\u3000", "\u2009", "\n", "\r", "\u2028")
-		for label in ("¥", "人民币", "$", "USD", "£", "EUR"):
+		for label, reading in (
+			("¥", "二元五角"),
+			("人民币", "二元五角"),
+			("$", "二美元五十美分"),
+			("USD", "二美元五十美分"),
+			("£", "二英镑五十便士"),
+			("EUR", "二欧元五十欧分"),
+		):
 			for space in spaces:
 				for suffix in ("万左右", "mil", "lakh", "仟", "角", "美分", "cents", "个亿", "items"):
 					text = label + "2.5" + space + suffix
 					self.assertEqual(
 						normalize(text, "zh-CN", currencies=currencies, spell_from=2, preserve_integers=True),
-						text,
+						reading + space + suffix if space in ("\n", "\r", "\u2028") else text,
 					)
 		for space in spaces[:-3]:
 			self.assertEqual(normalize("¥2.5" + space + "万", "zh-CN", currencies=currencies), "二万五千元")

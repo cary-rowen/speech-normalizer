@@ -7,6 +7,7 @@ from .values import (
 	Duration as Duration,
 	Money as Money,
 	IPv4 as IPv4,
+	DottedNumber as DottedNumber,
 	Number as Number,
 	Pair as Pair,
 	Percent as Percent,

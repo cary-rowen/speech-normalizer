@@ -100,18 +100,23 @@ class PublishedNormalizerConsumerTest {
 		assertEquals("零下三 点 五摄氏度", temperature.render(true))
 		assertEquals("minus three point five degrees Celsius", temperature.render(false))
 
-		val rejectedClock = "\uD83D\uDE00 08:05"
+		val rejectedClock = "\uD83D\uDE00 008:05 AM"
 		val rejectedMatches = TextFormats.find(rejectedClock)
 		assertEquals(1, rejectedMatches.size)
 		val clock = rejectedMatches[0]
 		assertEquals(3, clock.start)
-		assertEquals(8, clock.end)
-		assertEquals("08:05", rejectedClock.substring(clock.start, clock.end))
+		assertEquals(12, clock.end)
+		assertEquals("008:05 AM", rejectedClock.substring(clock.start, clock.end))
 		assertNull(clock.value)
 		assertTrue(clock.numeric)
 		assertNull(clock.render(true))
 		assertNull(clock.render(false))
 
+		val fields = TextFormats.find("\uD83D\uDE00 08:05")
+		assertEquals(listOf(3 to 5, 6 to 8), fields.map { it.start to it.end })
+		assertTrue(fields.all { it.plainNumber })
+		assertEquals(listOf("零 八", "零 五"), fields.map { it.render(true, 2) })
+		assertEquals(listOf("08", "05"), fields.map { it.render(true, 4) })
 		assertTrue(TextFormats.find("42").isEmpty())
 		assertEquals("four two", TextFormats.normalize("42", false, 2))
 		assertEquals("42", TextFormats.normalize("42", false, 4))

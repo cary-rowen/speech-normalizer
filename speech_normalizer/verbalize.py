@@ -13,6 +13,7 @@ from .values import (
 	Duration,
 	Money,
 	IPv4,
+	DottedNumber,
 	Number,
 	Pair,
 	Percent,
@@ -104,7 +105,7 @@ def read_value(
 		return language.VERSION_SEPARATOR.join(
 			language.number("", part, None, True, spell_digits=spell_digits) for part in value.parts
 		)
-	if isinstance(value, IPv4):
+	if isinstance(value, (IPv4, DottedNumber)):
 		return language.VERSION_SEPARATOR.join(
 			language.number(
 				"",

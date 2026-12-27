@@ -42,10 +42,14 @@ class SharedCorporaTest {
 	}
 
 	@Test fun integerGapsUseTheSelectedRenderingPolicy() {
-		val source = "1234..５"
+		val malformed = "1234..５"
+		assertEquals(malformed, renderMatches(malformed, true, 4))
+		assertEquals(malformed, TextFormats.normalize(malformed, true, 4))
+		assertEquals(malformed, TextFormats.normalize(malformed, false, 4))
+		val source = "1234, ５"
 		assertEquals(source, renderMatches(source, true, 4))
-		assertEquals("一 二 三 四..５", TextFormats.normalize(source, true, 4))
-		assertEquals("one two three four..５", TextFormats.normalize(source, false, 4))
+		assertEquals("一 二 三 四, ５", TextFormats.normalize(source, true, 4))
+		assertEquals("one two three four, ５", TextFormats.normalize(source, false, 4))
 	}
 
 	@Test fun unicodeFallbackStaysWhole() {

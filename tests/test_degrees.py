@@ -53,12 +53,9 @@ class DegreeTests(unittest.TestCase):
 			"https://example.com/-18°",
 			"a/-18°",
 			"1e-18°",
-			"10°-18°",
-			"10° - 18°",
 			"10%-18°",
 			"10℃-18°",
 			"10度-18°",
-			"-10° -18°",
 			"18°C",
 			"18°F",
 			"18°N",
@@ -131,12 +128,52 @@ class DegreeTests(unittest.TestCase):
 			text = "18° " + symbol
 			self.assertEqual(text, normalize(text, "en-US", preserve_integers=True))
 
+	def test_independent_degree_pairs_keep_connectors(self):
+		for text, zh, en in (
+			("10°-18°", "十度-十八度", "ten degrees-eighteen degrees"),
+			("10° - 18°", "十度 - 十八度", "ten degrees - eighteen degrees"),
+			("-10° -18°", "负十度 -十八度", "minus ten degrees -eighteen degrees"),
+		):
+			for locale, expected in (("zh-CN", zh), ("en-US", en)):
+				with self.subTest(text=text, locale=locale):
+					self.assertEqual(
+						expected,
+						normalize(text, locale, preserve_integers=True, preserve_unicode_numbers=True),
+					)
+
 	def test_all_degree_units_share_semantic_boundaries(self):
 		for unit in ("°", "℃", "℉"):
+			for prefix, zh2, en2 in (
+				("10-18", "一 零-一 八", "one zero-one eight"),
+				("30-40", "三 零-四 零", "three zero-four zero"),
+				("-10–-5", "负一 零–-5", "minus one zero–-5"),
+			):
+				text = prefix + unit
+				for locale, expected2 in (("zh-CN", zh2 + unit), ("en-US", en2 + unit)):
+					with self.subTest(text=text, locale=locale, threshold=2):
+						self.assertEqual(
+							expected2,
+							normalize(
+								text,
+								locale,
+								spell_from=2,
+								preserve_integers=True,
+								preserve_unicode_numbers=True,
+							),
+						)
+					for threshold in (4, 9, 17):
+						with self.subTest(text=text, locale=locale, threshold=threshold):
+							self.assertEqual(
+								text,
+								normalize(
+									text,
+									locale,
+									spell_from=threshold,
+									preserve_integers=True,
+									preserve_unicode_numbers=True,
+								),
+							)
 			for prefix in (
-				"10-18",
-				"30-40",
-				"-10–-5",
 				"3-14%",
 				"¥100",
 				"¥100 ",

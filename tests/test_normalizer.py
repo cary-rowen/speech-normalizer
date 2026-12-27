@@ -5,6 +5,7 @@ import unittest
 from speech_normalizer import (
 	ALL_RULES,
 	Date,
+	DottedNumber,
 	Duration,
 	Money,
 	Number,
@@ -72,7 +73,11 @@ class NormalizerTests(unittest.TestCase):
 		self.assertEqual(spans[-1].end, len(source))
 		self.assertTrue(all(a.end <= b.start for a, b in zip(spans, spans[1:])))
 		self.assertTrue(any(isinstance(span.value, Money) for span in spans))
-		self.assertTrue(any(isinstance(span.value, Duration) for span in spans))
+		self.assertTrue(any(isinstance(span.value, Date) for span in spans))
+		self.assertEqual(
+			[span.value for span in spans if isinstance(span.value, Number)], [Number("01"), Number("02")]
+		)
+		self.assertFalse(any(isinstance(span.value, Duration) for span in spans))
 
 	def test_invalid_explicit_values_are_rejected(self):
 		for factory in (
@@ -97,7 +102,8 @@ class NormalizerTests(unittest.TestCase):
 		self.assertEqual(len(result.split()), len(source))
 		self.assertTrue(result.startswith("一 二 三 四 五 六 七 八 九 零"))
 		ratio = "比例" + source + ":2"
-		self.assertEqual(normalize(ratio, "zh-CN"), ratio)
+		self.assertEqual(normalize(ratio, "zh-CN"), "比例" + result + ":二")
+		self.assertEqual(read(Ratio(10**20, 2), "zh-CN"), "一 " + " ".join(["零"] * 20) + "比二")
 
 	def test_version_readings_and_boundaries(self):
 		for locale, expected in (
@@ -107,12 +113,49 @@ class NormalizerTests(unittest.TestCase):
 		):
 			with self.subTest(locale=locale):
 				self.assertEqual(read(Version(("0", "1", "12")), locale), expected)
-		self.assertEqual(normalize("0.1.12", "yue-Hant-HK"), "零 點 一 點 一 二")
+		self.assertEqual(normalize("0.1.12", "yue-Hant-HK"), "零 點 一 點 十二")
+		self.assertEqual(normalize("0.1.12", "yue-Hant-HK", spell_from=2), "零 點 一 點 一 二")
+		self.assertEqual(normalize("v0.1.12", "yue-Hant-HK"), "v零 點 一 點 一 二")
+		for source, threshold, zh, en in (
+			("0.1.12", 2, "零 点 一 点 一 二", "zero dot one dot one two"),
+			("0.1.12", 4, "零 点 一 点 十二", "zero dot one dot twelve"),
+			("2026.12.16", 2, "二 零 二 六 点 一 二 点 一 六", "two zero two six dot one two dot one six"),
+			("2026.12.16", 4, "二 零 二 六 点 十二 点 十六", "two zero two six dot twelve dot sixteen"),
+			(
+				"2026.12.16",
+				9,
+				"二千零二十六 点 十二 点 十六",
+				"two thousand twenty six dot twelve dot sixteen",
+			),
+			(
+				"03.04.2026",
+				4,
+				"零 三 点 零 四 点 二 零 二 六",
+				"zero three dot zero four dot two zero two six",
+			),
+			(
+				"03.04.2026",
+				9,
+				"零 三 点 零 四 点 二千零二十六",
+				"zero three dot zero four dot two thousand twenty six",
+			),
+			("2026.02.30", 4, "二 零 二 六 点 零 二 点 三十", "two zero two six dot zero two dot thirty"),
+			(
+				"2026.02.30",
+				9,
+				"二千零二十六 点 零 二 点 三十",
+				"two thousand twenty six dot zero two dot thirty",
+			),
+		):
+			for locale, expected in (("zh-CN", zh), ("en-US", en)):
+				with self.subTest(source=source, threshold=threshold, locale=locale):
+					self.assertEqual(normalize(source, locale, spell_from=threshold), expected)
 		self.assertEqual(read(Version(("1", "1234")), "en-US", spell_from=4), "one dot one two three four")
 		for text in (
 			"version 2026-12-16",
 			"https://example.org/v1.2.3",
 			"www.example.org/0.1.12",
+			"NewAISound-0.1.12.nvda-addon",
 		):
 			with self.subTest(text=text):
 				self.assertEqual(normalize(text, "en-US"), text)
@@ -120,7 +163,7 @@ class NormalizerTests(unittest.TestCase):
 		for parts in ((), ("1",), ("1", ""), ("-1", "2"), ("１", "2"), ("1", "x")):
 			with self.subTest(parts=parts), self.assertRaises(ValueError):
 				Version(parts)
-		text = "💬 NewAISound-0.1.12.nvda-addon"
+		text = "💬 version 0.1.12"
 		spans = list(scan(text))
 		versions = [s for s in spans if isinstance(s.value, Version)]
 		self.assertEqual(len(versions), 1)
@@ -144,8 +187,10 @@ class NormalizerTests(unittest.TestCase):
 					self.assertEqual(normalize(source, "zh-CN", spell_from=threshold), expected)
 		for source in ("2026.12.16", "03.04.2026", "2026.02.30", "２０２６．１２．１６"):
 			with self.subTest(source=source):
-				self.assertIsInstance(list(scan(source))[0].value, Version)
+				self.assertIsInstance(list(scan(source))[0].value, DottedNumber)
 				self.assertEqual(normalize(source, "zh-CN", enabled_rules={"date"}), source)
+				self.assertEqual(normalize(source, "zh-CN", enabled_rules={"version"}), source)
+		self.assertIsInstance(list(scan("v2026.12.16"))[1].value, Version)
 		self.assertEqual(
 			normalize("12345678", "en-US", spell_from=9),
 			"twelve million three hundred forty five thousand six hundred seventy eight",
@@ -156,16 +201,15 @@ class NormalizerTests(unittest.TestCase):
 
 	def test_rule_selection_preserves_whole_expressions(self):
 		for rule, source in (
-			("number", "0012 3.50"),
-			("version", "NewAISound-0.1.12.nvda-addon"),
+			("number", "0012 3.50 0.1.12"),
+			("version", "version 0.1.12"),
+			("ipv4", "http://192.168.10.1/a"),
 			("money", "USD 12.05"),
 			("date", "2024-02-29"),
 			("time", "08:05 AM"),
-			("duration", "elapsed 01:02"),
 			("datetime", "2024-02-29T08:05"),
 			("percent", "12.5% 0.5‰"),
 			("temperature", "25℃"),
-			("ratio", "ratio 12:30"),
 		):
 			with self.subTest(rule=rule):
 				expected = normalize(source, "en-US")
@@ -176,19 +220,29 @@ class NormalizerTests(unittest.TestCase):
 		for source in ("08:00–09:30", "1:02 / 3:45"):
 			self.assertEqual(normalize(source, "en-US"), source)
 			self.assertEqual(normalize(source, "en-US", enabled_rules={"time_range", "progress"}), source)
+		for source, expected in (
+			("elapsed 01:02", "elapsed zero one:zero two"),
+			("ratio 12:30", "ratio twelve:thirty"),
+		):
+			with self.subTest(source=source):
+				self.assertEqual(normalize(source, "en-US", enabled_rules={"duration", "ratio"}), source)
+				self.assertEqual(normalize(source, "en-US", enabled_rules={"number"}), expected)
 		self.assertEqual(
 			normalize("💬USD １２.０５\t2024-02-29  42\n", "en-US", enabled_rules={"number"}),
 			"💬USD １２.０５\t2024-02-29  forty two\n",
 		)
 
 	def test_scan_filters_by_meaning_without_changing_offsets(self):
-		source = "💬USD １２.０５\t2024-02-29\nelapsed 01:02; ratio 12:30; 42"
+		source = "💬USD １２.０５; 2024-02-29\nelapsed 01:02; ratio 12:30; 42"
 		original = list(scan(source))
-		selected = list(scan(source, enabled_rules={"duration", "ratio"}))
+		selected = list(scan(source, enabled_rules={"money", "date"}))
 		self.assertEqual([(s.start, s.end) for s in selected], [(s.start, s.end) for s in original])
 		self.assertEqual(
-			[s.value for s in selected if s.value is not None], [Duration(1, "2"), Ratio(12, 30)]
+			[s.value for s in selected if s.value is not None], [Money("12.05", "USD"), Date(2024, 2, 29)]
 		)
+		inactive = list(scan(source, enabled_rules={"duration", "ratio"}))
+		self.assertEqual([(s.start, s.end) for s in inactive], [(s.start, s.end) for s in original])
+		self.assertEqual([s.value for s in inactive if s.value is not None], [])
 
 	def test_empty_rules_and_invalid_rule_names(self):
 		source = "💬 USD 12.05\t2024-02-29  42\n"

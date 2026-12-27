@@ -7,3 +7,6 @@ include kotlin/*.kts
 recursive-include kotlin/src *.kt
 include .github/workflows/*.yml
 recursive-include tests/consumers *.kts *.kt
+prune tests/consumers/kotlin/build
+prune tests/consumers/kotlin/.gradle
+prune tests/consumers/kotlin/.kotlin
