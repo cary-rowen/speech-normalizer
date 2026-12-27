@@ -60,7 +60,7 @@ class NormalizerTests(unittest.TestCase):
 		for threshold in (2, 4, 16):
 			with self.subTest(threshold=threshold):
 				self.assertEqual(
-					read(Money("1234.05", "USD"), "zh-CN", spell_from=threshold), "一千二百三十四美元五美分"
+					read(Money("1234.05", "USD"), "zh-CN", spell_from=threshold), "一千两百三十四美元五美分"
 				)
 				self.assertEqual(read(Number("0012"), "zh-CN", spell_from=threshold), "零 零 一 二")
 		self.assertEqual(read(Number("1234"), "zh-CN", spell_from=4), "一 二 三 四")
@@ -124,7 +124,7 @@ class NormalizerTests(unittest.TestCase):
 			(
 				"2026.12.16",
 				9,
-				"二千零二十六 点 十二 点 十六",
+				"两千零二十六 点 十二 点 十六",
 				"two thousand twenty six dot twelve dot sixteen",
 			),
 			(
@@ -136,14 +136,14 @@ class NormalizerTests(unittest.TestCase):
 			(
 				"03.04.2026",
 				9,
-				"零 三 点 零 四 点 二千零二十六",
+				"零 三 点 零 四 点 两千零二十六",
 				"zero three dot zero four dot two thousand twenty six",
 			),
 			("2026.02.30", 4, "二 零 二 六 点 零 二 点 三十", "two zero two six dot zero two dot thirty"),
 			(
 				"2026.02.30",
 				9,
-				"二千零二十六 点 零 二 点 三十",
+				"两千零二十六 点 零 二 点 三十",
 				"two thousand twenty six dot zero two dot thirty",
 			),
 		):

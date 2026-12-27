@@ -13,16 +13,18 @@ class NumberWords @JvmOverloads constructor(
 	val digitWords: List<String> = if (chinese) zhDigitWords else enDigitWords
 	private val scales: List<String> get() = if (chinese) zhScales else enScales
 
-	fun cardinal(raw: String): String {
+	fun cardinal(raw: String): String = cardinal(raw, alternateTwo = true)
+
+	private fun cardinal(raw: String, alternateTwo: Boolean): String {
 		require(integer.matches(raw))
 		val unsigned = raw.removePrefix("-").removePrefix("+").trimStart('0').ifEmpty { "0" }
 		val sign = if (raw.startsWith('-')) word("负", "minus ") else ""
-		if (unsigned.length <= 16) return sign + smallCardinal(unsigned.toLong())
+		if (unsigned.length <= 16) return sign + smallCardinal(unsigned.toLong(), alternateTwo)
 		// Beyond the named scales, spell exactly without recursive magnitude guesses.
 		return sign + spellDigits(unsigned)
 	}
 
-	private fun smallCardinal(value: Long): String {
+	private fun smallCardinal(value: Long, alternateTwo: Boolean): String {
 		if (value == 0L) return digitWords[0]
 		if (!chinese) {
 			fun group(n: Int): String {
@@ -62,7 +64,7 @@ class NumberWords @JvmOverloads constructor(
 				if (digit == 0) { if (group.isNotEmpty()) zero = true }
 				else {
 					if (zero) group.append('零')
-					group.append(digitWords[digit]).append(unit)
+					group.append(if (alternateTwo && digit == 2 && (divisor >= 100 || n == 2 && scale > 0 && result.isEmpty())) "两" else digitWords[digit]).append(unit)
 					zero = false
 				}
 				divisor /= 10
@@ -74,7 +76,7 @@ class NumberWords @JvmOverloads constructor(
 	}
 
 	fun ordinal(raw: String): String {
-		val cardinal = cardinal(raw)
+		val cardinal = cardinal(raw, alternateTwo = false)
 		if (chinese) return "第" + cardinal
 		val start = maxOf(cardinal.lastIndexOf(' '), cardinal.lastIndexOf('-')) + 1
 		val last = cardinal.substring(start)

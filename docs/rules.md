@@ -66,7 +66,7 @@ Supported currencies are CNY, USD, HKD, EUR, GBP and JPY. Configure ambiguous sy
 - Supported scales are 万/萬, 亿/億, 万亿/萬億 and English thousand/million/billion/trillion. Unknown abbreviations such as `m` and plural scale words are rejected.
 - A monetary suffix needs a word boundary. `3圆形`, `222元件` and `0.6元数据` use ordinary number policy, not monetary units. `3.4美元购买` does not establish an amount boundary; separate the amount or supply `Money`. Explicit `至`/`到` boundaries remain allowed after Chinese currency suffixes so `10元到20元` and `10元至20元` normalize both amounts independently while preserving `到`/`至`.
 - Unknown trailing words, scales and minor units are preserved. `¥2.5　万` is supported, while `¥2.5　万左右`, `$50 cents` and `Pay $12.50 today` remain unchanged. Whitespace alone is not sufficient to resolve these cases; punctuation or an explicit value establishes the boundary.
-- No currency or scale is inherited across a connector (`1～2万元`, `¥1～2万元`, `¥531–699` stay protected); two independent explicit matching amounts keep their original connector (`5000元～1万元` → `五千元～一万元`, `¥100～¥200` → `一百元～二百元`, `¥531-¥699` → `五百三十一元-六百九十九元`).
+- No currency or scale is inherited across a connector (`1～2万元`, `¥1～2万元`, `¥531–699` stay protected); two independent explicit matching amounts keep their original connector (`5000元～1万元` → `五千元～一万元`, `¥100～¥200` → `一百元～两百元`, `¥531-¥699` → `五百三十一元-六百九十九元`).
 - Decimal string operations preserve precision. Fractional units follow the currency: CNY uses 元/角/分; JPY has no fractional currency unit. Excess fractional digits are read without rounding. Expanded scales discard only insignificant fractional zeros.
 
 ## Degrees and temperatures
@@ -98,3 +98,11 @@ Callers must preserve gaps and rejected spans, honor host annotations and avoid 
 - [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) defines version syntax and ordering, not spoken wording. Digit spelling for explicitly labeled `Version` values is a product convention.
 - [SSML 1.1 say-as](https://www.w3.org/TR/speech-synthesis11/#S3.1.9) and [Android TtsSpan](https://developer.android.com/reference/android/text/style/TtsSpan) separate semantic intent from source text. Python's structured values (`read(...)`) provide this distinction without an SSML parser.
 - AM/PM forms also draw on [NeMo's time grammar](https://github.com/NVIDIA/NeMo-text-processing/blob/f884147ccf39f2ccac3485288ce1246f15c5bf98/nemo_text_processing/text_normalization/en/taggers/time.py).
+
+### Mandarin 二 and 两
+
+Generated Mandarin cardinal values use 两 in the hundreds and thousands places and for a leading 2 before 万、亿、兆: `2026` → `两千零二十六`, `1200` → `一千两百`, `20000` → `两万`. Tens, units, and a lower group after 零 retain 二: `22` → `二十二`, `120000` → `十二万`, `100020000` → `一亿零二万`. These are the same value readings used by the reference speech engine; 二百 is also a valid reading, but the library consistently chooses 两百.
+
+Digit spelling, decimal fractional digits, explicit years and versions keep 二. The ordinary-number threshold still decides between a value and individual digits. Percentages and amounts retain their explicit value semantics. Kotlin `NumberWords.ordinal` keeps 第二千. Cantonese readings and literal Chinese text are unchanged; this is a formatter policy, not a text substitution or a new recognition rule.
+
+Unicode CLDR separates [cardinal, alternate-two cardinal and ordinal rules](https://github.com/unicode-org/cldr/blob/3d0650797424d10f79250c6b951fcd1d748c3835/common/rbnf/zh.xml). This library uses the bounded place policy above, not the full alternate-two mode (which also changes standalone 2). Shared handwritten examples are in `tests/shared/cardinal-two.tsv`.

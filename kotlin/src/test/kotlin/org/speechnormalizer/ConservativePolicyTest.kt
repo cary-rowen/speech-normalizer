@@ -67,13 +67,13 @@ class ConservativePolicyTest {
 		assertEquals("一 零 零 - 二 零 零MB", TextFormats.normalize("100 - 200MB", true, 2))
 		assertEquals("Pages one zero-two zero: three zero items", TextFormats.normalize("Pages 10-20: 30 items", false, 2))
 		assertEquals("Phase 1 - 二 零 二 六年三月四日", TextFormats.normalize("Phase 1 - 2026-03-04", true, 9))
-		assertEquals("一百元～二百元", TextFormats.normalize("１００元～２００元", true, 2, currencies))
+		assertEquals("一百元～两百元", TextFormats.normalize("１００元～２００元", true, 2, currencies))
 		assertEquals("温度零下十摄氏度-二十摄氏度", TextFormats.normalize("温度-10℃-20℃", true, 2, currencies))
 		assertEquals("3–一 四%—见下文", TextFormats.normalize("3–14%—见下文", true, 2, currencies))
 		assertEquals("3–一 四%——见下文", TextFormats.normalize("3–14%——见下文", true, 2, currencies))
 		assertEquals("3–一 四%—\n百分之五十", TextFormats.normalize("3–14%—\n50%", true, 2, currencies))
 		assertEquals("一元—二元—\n二 点 五", TextFormats.normalize("¥1—¥2—\n2.5", true, 2, currencies))
-		assertEquals("一万元-二万元", TextFormats.normalize("¥1万-¥2萬", true, 2, currencies))
+		assertEquals("一万元-两万元", TextFormats.normalize("¥1万-¥2萬", true, 2, currencies))
 	}
 
 	@Test fun moneyBoundariesDoNotCrossLines() {
@@ -133,7 +133,7 @@ class ConservativePolicyTest {
 		assertEquals("一 零度-18°-20°", TextFormats.normalize("10度-18°-20°", true, 2, currencies))
 		assertEquals("10度-18°-20°", TextFormats.normalize("10度-18°-20°", true, 4, currencies))
 		assertEquals("十万元-二十万元", TextFormats.normalize("¥10万-¥20万", true, 2, currencies))
-		assertEquals("一元～二万元", TextFormats.normalize("1元～2万元", true, 2, currencies))
+		assertEquals("一元～两万元", TextFormats.normalize("1元～2万元", true, 2, currencies))
 		assertEquals("五千元～一万元", TextFormats.normalize("5000元～1万元", true, 2, currencies))
 	}
 

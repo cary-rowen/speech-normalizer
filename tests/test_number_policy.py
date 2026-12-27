@@ -199,7 +199,7 @@ class NumberPolicyTests(unittest.TestCase):
 				"编号 一 零 零 / 一 点 二 点 三",
 				"编号 one zero zero / one dot two dot three",
 			),
-			("编号 100 / 200元", "编号 一 零 零 / 二百元", "编号 one zero zero / two hundred yuan"),
+			("编号 100 / 200元", "编号 一 零 零 / 两百元", "编号 one zero zero / two hundred yuan"),
 			("编号 100 / 25℃", "编号 一 零 零 / 25℃", "编号 one zero zero / 25℃"),
 			("编号 100 / -18°", "编号 一 零 零 / -18°", "编号 one zero zero / -18°"),
 			("编号 100 / 50%", "编号 一 零 零 / 50%", "编号 one zero zero / 50%"),
@@ -335,7 +335,7 @@ class NumberPolicyTests(unittest.TestCase):
 			(2, "6", "六", "six"),
 			(3, "16", "十六", "sixteen"),
 			(4, "105", "一百零五", "one hundred five"),
-			(5, "1205", "一千二百零五", "one thousand two hundred five"),
+			(5, "1205", "一千两百零五", "one thousand two hundred five"),
 		):
 			for prefix, sep in (("", ""), ("5", "/"), ("5", " - ")):
 				source = prefix + sep + digits + ".50"

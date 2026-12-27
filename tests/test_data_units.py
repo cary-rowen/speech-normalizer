@@ -34,7 +34,7 @@ class DataUnitTests(unittest.TestCase):
 								+ unit,
 							)
 		self.assertEqual(normalize("222kb/s", "zh-CN", spell_from=2), "二 二 二kb/s")
-		self.assertEqual(normalize("222kb/s", "zh-CN", spell_from=4), "二百二十二kb/s")
+		self.assertEqual(normalize("222kb/s", "zh-CN", spell_from=4), "两百二十二kb/s")
 
 	def test_unit_suffix_does_not_unprotect_identifiers(self):
 		for text in (

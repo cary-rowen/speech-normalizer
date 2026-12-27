@@ -8,6 +8,7 @@ This directory holds the Python `unittest` suite, language reading corpora (`cas
 
 | Module | Focus |
 | --- | --- |
+| `test_cardinal_two.py` | Mandarin cardinal 二/两, Cantonese isolation, digit spelling, thresholds, years and literal text |
 | `test_conservative_policy.py` | Independent conservative-policy contract covering connector non-inference, unit non-inheritance, bare colons, year-last dates, neutral `DottedNumber`, protected boundaries and explicit `read(Pair(...))` |
 | `test_ipv4.py` | Explicit IPv4 URI/endpoint recognition, neutral `DottedNumber` vs `IPv4`/`Version` rule ownership, octet thresholds and source offsets; handwritten `ipv4.tsv` shared with Kotlin and both hosts |
 | `test_normalizer.py` | Public API (`normalize`, `scan`, `read`), explicit values, offsets, rule selection, language corpora (`cases/*.json`), `decimals.tsv`, `versions.tsv` and `DottedNumber` thresholds |
@@ -94,6 +95,7 @@ Language-specific JSON arrays (`en.json`, `zh.json`, `yue.json`) consumed by `te
 | --- | --- | --- | --- |
 | `rules-contract.tsv` | Handwritten | `input`, `zh-CN expected`, `en-US expected` (threshold-independent across 2, 4, 9, 17) | Python `test_rule_parity.py`, Kotlin `RuleParityTest`; input pool for `sync_rule_fixtures.py` |
 | `money.tsv` | Handwritten | `input`, `zh-CN expected`, `en-US expected` | Python `test_money_shared.py`, Kotlin `MoneyTest` (`money` rule only with `$`→USD, `¥`/`￥`→CNY, `£`→GBP); input pool for `sync_rule_fixtures.py` |
+| `cardinal-two.tsv` | Handwritten | `integer`, `Mandarin cardinal` | Python `test_cardinal_two.py`, Kotlin `NumberWordsTest` |
 | `ipv4.tsv` | Handwritten | `input`, `threshold`, `zh-CN expected`, `en-US expected` | Python `test_ipv4.py`, Kotlin `SharedCorporaTest`, NVDA and Android host tests; input pool for parity generation |
 | `versions.tsv` | Handwritten | `input`, `zh-CN expected`, `en-US expected` (threshold-independent explicit versions and protected boundaries) | Python `test_normalizer.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |
 | `decimals.tsv` | Handwritten | `input`, `spell_from`, `zh-CN expected`, `en-US expected` | Python `test_normalizer.py`, Kotlin `SharedCorporaTest`; input pool for `sync_rule_fixtures.py` |

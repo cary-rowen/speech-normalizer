@@ -57,7 +57,7 @@ def _spell(digits: str, spell_digits: Callable[[str], str] | None = None) -> str
 
 def integer(
 	digits: str,
-	groups: str = MANDARIN.groups,
+	words: Words = MANDARIN,
 	*,
 	spell_digits: Callable[[str], str] | None = None,
 ) -> str:
@@ -76,24 +76,31 @@ def integer(
 		hundreds, rest = divmod(int(digits), 100)
 		tens, ones = divmod(rest, 10)
 		tail = DIGITS[tens] + "十" if tens else "零" if ones else ""
-		return DIGITS[hundreds] + "百" + tail + (DIGITS[ones] if ones else "")
-	words: list[str] = []
+		head = "两" if hundreds == 2 and words is MANDARIN else DIGITS[hundreds]
+		return head + "百" + tail + (DIGITS[ones] if ones else "")
+	result: list[str] = []
 	pending_zero = False
 	for i, digit in enumerate(digits):
 		power = len(digits) - i - 1
 		if digit != "0":
 			if pending_zero:
-				words.append("零")
-			if digit != "1" or words or power % 4 != 1:
-				words.append(DIGITS[int(digit)])
-			words.append(_UNITS[power % 4])
+				result.append("零")
+			if digit != "1" or result or power % 4 != 1:
+				result.append(
+					"两"
+					if words is MANDARIN
+					and digit == "2"
+					and (power % 4 in (2, 3) or i == 0 and power % 4 == 0)
+					else DIGITS[int(digit)]
+				)
+			result.append(_UNITS[power % 4])
 			pending_zero = False
 		else:
 			pending_zero = True
 		if power and power % 4 == 0 and any(d != "0" for d in digits[max(0, i - 3) : i + 1]):
-			words.append(groups[power // 4 - 1])
+			result.append(words.groups[power // 4 - 1])
 			pending_zero = False
-	return "".join(words)
+	return "".join(result)
 
 
 def _sign(sign: str, words: Words) -> str:
@@ -106,7 +113,7 @@ def _decimal(
 	words: Words,
 	spell_digits: Callable[[str], str] | None = None,
 ) -> str:
-	text = integer(whole, words.groups, spell_digits=spell_digits)
+	text = integer(whole, words, spell_digits=spell_digits)
 	return text if fraction is None else f"{text} {words.point} {_spell(fraction, spell_digits)}"
 
 
@@ -129,9 +136,7 @@ def number(
 	spell_digits: Callable[[str], str] | None = None,
 ) -> str:
 	text = _sign(sign, words) + (
-		_spell(whole, spell_digits)
-		if spell_whole
-		else integer(whole, words.groups, spell_digits=spell_digits)
+		_spell(whole, spell_digits) if spell_whole else integer(whole, words, spell_digits=spell_digits)
 	)
 	return text if fraction is None else f"{text} {words.point} {_spell(fraction, spell_digits)}"
 
@@ -151,7 +156,7 @@ def money(
 	if not minor:
 		return text
 	if minor_unit is not None:
-		return text + integer(str(minor), words.groups) + minor_unit
+		return text + integer(str(minor), words) + minor_unit
 	jiao, fen = divmod(minor, 10)
 	if jiao:
 		text += DIGITS[jiao] + "角"
@@ -184,9 +189,9 @@ def date(
 ) -> str:
 	text = "" if value.year is None else _spell(str(value.year), spell_digits) + "年"
 	if value.month is not None:
-		text += integer(str(value.month), words.groups) + "月"
+		text += integer(str(value.month), words) + "月"
 	if value.day is not None:
-		text += integer(str(value.day), words.groups) + "日"
+		text += integer(str(value.day), words) + "日"
 	return text
 
 
@@ -223,9 +228,9 @@ def time(
 		text = next(name for start, name in reversed(words.day_periods) if clock >= start)
 		if value.meridiem == "pm" and not hour:
 			hour = 12
-	text += words.two_hours if hour == 2 else integer(str(hour), words.groups) + words.hour
+	text += words.two_hours if hour == 2 else integer(str(hour), words) + words.hour
 	if value.minute or value.second is not None:
-		text += ("零" if 0 < value.minute < 10 else "") + integer(str(value.minute), words.groups) + "分"
+		text += ("零" if 0 < value.minute < 10 else "") + integer(str(value.minute), words) + "分"
 	elif value.exact:
 		text += "整"
 	if value.second is not None:
@@ -236,9 +241,9 @@ def time(
 			hours, minutes = divmod(abs(value.utc_offset), 60)
 			text += "加" if value.utc_offset > 0 else words.behind_utc
 			if hours:
-				text += integer(str(hours), words.groups) + words.hours
+				text += integer(str(hours), words) + words.hours
 			if minutes:
-				text += integer(str(minutes), words.groups) + "分"
+				text += integer(str(minutes), words) + "分"
 	return text
 
 
@@ -251,11 +256,11 @@ def duration(
 	text = (
 		""
 		if value.hours is None
-		else integer(str(value.hours), words.groups, spell_digits=spell_digits) + words.hours
+		else integer(str(value.hours), words, spell_digits=spell_digits) + words.hours
 	)
 	return (
 		text
-		+ integer(str(value.minutes), words.groups, spell_digits=spell_digits)
+		+ integer(str(value.minutes), words, spell_digits=spell_digits)
 		+ "分"
 		+ _seconds(value.seconds, words, spell_digits)
 	)
@@ -268,9 +273,9 @@ def ratio(
 	spell_digits: Callable[[str], str] | None = None,
 ) -> str:
 	return (
-		integer(str(value.left), words.groups, spell_digits=spell_digits)
+		integer(str(value.left), words, spell_digits=spell_digits)
 		+ "比"
-		+ integer(str(value.right), words.groups, spell_digits=spell_digits)
+		+ integer(str(value.right), words, spell_digits=spell_digits)
 	)
 
 
