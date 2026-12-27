@@ -96,7 +96,7 @@ class EngineFallbackTests(unittest.TestCase):
 		self.assertEqual(
 			normalize("-2,026", "en-US", spell_from=2, preserve_integers=True), "minus two zero two six"
 		)
-		self.assertEqual(read(Number("2026"), "zh-CN"), "二千零二十六")
+		self.assertEqual(read(Number("2026"), "zh-CN"), "两千零二十六")
 
 	def test_explicit_semantics_and_decimal_fixes_keep_their_readings(self):
 		for value in (

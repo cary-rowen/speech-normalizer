@@ -15,7 +15,7 @@
 9	Discount 50%: 20 items.	Discount 百分之五十: 20 items.	Discount fifty percent: 20 items.
 9	Rate 50%: 2026.	Rate 百分之五十: 2026.	Rate fifty percent: 2026.
 9	It costs $100. 50% off!	It costs 一百美元. 百分之五十 off!	It costs one hundred US dollars. fifty percent off!
-9	100元, 200元	一百元, 二百元	one hundred yuan, two hundred yuan
+9	100元, 200元	一百元, 两百元	one hundred yuan, two hundred yuan
 9	It costs $100. 2026-03-04	It costs 一百美元. 二 零 二 六年三月四日	It costs one hundred US dollars. March fourth two thousand twenty six
 9	It costs $100. 25℃ outside.	It costs 一百美元. 二十五摄氏度 outside.	It costs one hundred US dollars. twenty five degrees Celsius outside.
 9	¥100+20, .5	¥100+20, 零 点 五	¥100+20, zero point five
@@ -72,11 +72,11 @@
 4	0.1.12	零 点 一 点 十二	zero dot one dot twelve
 2	2026.12.16	二 零 二 六 点 一 二 点 一 六	two zero two six dot one two dot one six
 4	2026.12.16	二 零 二 六 点 十二 点 十六	two zero two six dot twelve dot sixteen
-9	2026.12.16	二千零二十六 点 十二 点 十六	two thousand twenty six dot twelve dot sixteen
+9	2026.12.16	两千零二十六 点 十二 点 十六	two thousand twenty six dot twelve dot sixteen
 4	03.04.2026	零 三 点 零 四 点 二 零 二 六	zero three dot zero four dot two zero two six
-9	03.04.2026	零 三 点 零 四 点 二千零二十六	zero three dot zero four dot two thousand twenty six
+9	03.04.2026	零 三 点 零 四 点 两千零二十六	zero three dot zero four dot two thousand twenty six
 4	2026.02.30	二 零 二 六 点 零 二 点 三十	two zero two six dot zero two dot thirty
-9	2026.02.30	二千零二十六 点 零 二 点 三十	two thousand twenty six dot zero two dot thirty
+9	2026.02.30	两千零二十六 点 零 二 点 三十	two thousand twenty six dot zero two dot thirty
 2	时长1時30分	时长1時三 零分	时长1時three zero分
 4	时长1時30分	时长1時30分	时长1時30分
 2	耗时1时30分	耗时1时三 零分	耗时1时three zero分
@@ -131,8 +131,8 @@
 2	10% -20%	百分之十 -百分之二十	ten percent -twenty percent
 2	10℃–20.5℃	十摄氏度–二十 点 五摄氏度	ten degrees Celsius–twenty point five degrees Celsius
 2	20.5 %-10.5%	百分之二十 点 五-百分之十 点 五	twenty point five percent-ten point five percent
-2	2000 %-1000%	百分之二千-百分之一千	two thousand percent-one thousand percent
-2	1000 ℃-2000℃	一千摄氏度-二千摄氏度	one thousand degrees Celsius-two thousand degrees Celsius
+2	2000 %-1000%	百分之两千-百分之一千	two thousand percent-one thousand percent
+2	1000 ℃-2000℃	一千摄氏度-两千摄氏度	one thousand degrees Celsius-two thousand degrees Celsius
 2	10% - -20%	百分之十 - 负百分之二十	ten percent - minus twenty percent
 2	付¥50到2号窗口	付五十元到2号窗口	付fifty yuan到2号窗口
 2	5000 至 1万元	五 零 零 零 至 一万元	five zero zero zero 至 ten thousand yuan

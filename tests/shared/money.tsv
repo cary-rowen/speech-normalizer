@@ -10,7 +10,7 @@
 ¥531.20	五百三十一元二角	five hundred thirty one yuan twenty fen
 ¥531.05	五百三十一元零五分	five hundred thirty one yuan five fen
 ¥531.123	五百三十一 点 一 二 三元	five hundred thirty one point one two three yuan
-¥1,234.56	一千二百三十四元五角六分	one thousand two hundred thirty four yuan fifty six fen
+¥1,234.56	一千两百三十四元五角六分	one thousand two hundred thirty four yuan fifty six fen
 ¥-12.50	负十二元五角	minus twelve yuan fifty fen
 -¥12.50	负十二元五角	minus twelve yuan fifty fen
 +¥12.50	正十二元五角	plus twelve yuan fifty fen
@@ -26,17 +26,17 @@ HK$531.20	五百三十一港元二十仙	five hundred thirty one Hong Kong dolla
 JPY531	五百三十一日元	five hundred thirty one yen
 ￥100日元	一百日元	one hundred yen
 人民币100万元	一百万元	one million yuan
-人民币1.25亿元	一亿二千五百万元	one hundred twenty five million yuan
-¥1.2万	一万二千元	twelve thousand yuan
--¥2.50万	负二万五千元	minus twenty five thousand yuan
+人民币1.25亿元	一亿两千五百万元	one hundred twenty five million yuan
+¥1.2万	一万两千元	twelve thousand yuan
+-¥2.50万	负两万五千元	minus twenty five thousand yuan
 0.0001万元	一元	one yuan
 0.00000001亿元	一元	one yuan
-1.2345600万元	一万二千三百四十五元六角	twelve thousand three hundred forty five yuan sixty fen
+1.2345600万元	一万两千三百四十五元六角	twelve thousand three hundred forty five yuan sixty fen
 1.50000万日元	一万五千日元	fifteen thousand yen
-¥1.25万亿	一兆二千五百亿元	one trillion two hundred fifty billion yuan
+¥1.25万亿	一兆两千五百亿元	one trillion two hundred fifty billion yuan
 人民币100亿	一百亿元	ten billion yuan
 美元50万	五十万美元	five hundred thousand US dollars
-港幣1.2億	一亿二千万港元	one hundred twenty million Hong Kong dollars
+港幣1.2億	一亿两千万港元	one hundred twenty million Hong Kong dollars
 USD50 million	五千万美元	fifty million US dollars
 $1.5 million	一百五十万美元	one million five hundred thousand US dollars
 EUR2 billion	二十亿欧元	two billion euros
@@ -86,16 +86,16 @@ USD1EUR	USD1EUR	USD1EUR
 https://shop.test/?price=¥531	https://shop.test/?price=¥531	https://shop.test/?price=¥531
 JPY100￥	一百日元	one hundred yen
 ¥1～2万元	¥1～2万元	¥1～2万元
-1元～2万元	一元～二万元	one yuan～twenty thousand yuan
-1万元～2000元	一万元～二千元	ten thousand yuan～two thousand yuan
+1元～2万元	一元～两万元	one yuan～twenty thousand yuan
+1万元～2000元	一万元～两千元	ten thousand yuan～two thousand yuan
 1万元～2	1万元～2	1万元～2
 ¥100010001	一亿零一万零一元	one hundred million ten thousand one yuan
 ¥1000000000001	一兆零一元	one trillion one yuan
 ¥.05	零元五分	zero yuan five fen
 ¥0.005	零 点 零 零 五元	zero point zero zero five yuan
 5000元～1万元	五千元～一万元	five thousand yuan～ten thousand yuan
-1万元～2亿元	一万元～二亿元	ten thousand yuan～two hundred million yuan
-¥100～¥200	一百元～二百元	one hundred yuan～two hundred yuan
-100元至200元	一百元至二百元	one hundred yuan至two hundred yuan
-1万元到2万元	一万元到二万元	ten thousand yuan到twenty thousand yuan
+1万元～2亿元	一万元～两亿元	ten thousand yuan～two hundred million yuan
+¥100～¥200	一百元～两百元	one hundred yuan～two hundred yuan
+100元至200元	一百元至两百元	one hundred yuan至two hundred yuan
+1万元到2万元	一万元到两万元	ten thousand yuan到twenty thousand yuan
 100元至200元件	一百元至200元件	one hundred yuan至200元件

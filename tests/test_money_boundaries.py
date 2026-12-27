@@ -80,7 +80,7 @@ class MoneyBoundaryTests(unittest.TestCase):
 			for source, expected in (
 				("日期：2026-03-04", "日期：二 零 二 六年三月四日"),
 				("2026-03-04", "二 零 二 六年三月四日"),
-				("第二项：¥200", "第二项：二百元"),
+				("第二项：¥200", "第二项：两百元"),
 				("折扣：50%", "折扣：百分之五十"),
 				("12345678", "一 二 三 四 五 六 七 八"),
 				("万", "万"),
@@ -110,7 +110,7 @@ class MoneyBoundaryTests(unittest.TestCase):
 						reading + space + suffix if space in ("\n", "\r", "\u2028") else text,
 					)
 		for space in spaces[:-3]:
-			self.assertEqual(normalize("¥2.5" + space + "万", "zh-CN", currencies=currencies), "二万五千元")
+			self.assertEqual(normalize("¥2.5" + space + "万", "zh-CN", currencies=currencies), "两万五千元")
 		for prefix in ("", "¥", "USD "):
 			for number in ("0,100", "00,100", "000,100", "0,100.50"):
 				text = prefix + number

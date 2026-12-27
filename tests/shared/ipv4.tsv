@@ -1,7 +1,7 @@
 192.168.10.1	2	一 九 二 点 一 六 八 点 一 零 点 一	one nine two dot one six eight dot one zero dot one
 192.168.10.1	3	一 九 二 点 一 六 八 点 十 点 一	one nine two dot one six eight dot ten dot one
 192.168.10.1	4	一百九十二 点 一百六十八 点 十 点 一	one hundred ninety two dot one hundred sixty eight dot ten dot one
-0.255.20.2	4	零 点 二百五十五 点 二十 点 二	zero dot two hundred fifty five dot twenty dot two
+0.255.20.2	4	零 点 两百五十五 点 二十 点 二	zero dot two hundred fifty five dot twenty dot two
 001.002.003.004	16	零 零 一 点 零 零 二 点 零 零 三 点 零 零 四	zero zero one dot zero zero two dot zero zero three dot zero zero four
 1.2.3.4	4	一 点 二 点 三 点 四	one dot two dot three dot four
 192.168.10.1:8080	3	一 九 二 点 一 六 八 点 十 点 一:8080	one nine two dot one six eight dot ten dot one:8080
@@ -99,4 +99,4 @@ http://192.168.01.1	2	http://192.168.01.1	http://192.168.01.1
 192.168..1.1	2	192.168..1.1	192.168..1.1
 1.2.3.4.5/24	2	1.2.3.4.5/24	1.2.3.4.5/24
 10.0.19045.4046	4	十 点 零 点 一 九 零 四 五 点 四 零 四 六	ten dot zero dot one nine zero four five dot four zero four six
-256.168.10.1	4	二百五十六 点 一百六十八 点 十 点 一	two hundred fifty six dot one hundred sixty eight dot ten dot one
+256.168.10.1	4	两百五十六 点 一百六十八 点 十 点 一	two hundred fifty six dot one hundred sixty eight dot ten dot one

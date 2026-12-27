@@ -110,7 +110,7 @@ class NumberPolicyTest {
 			Triple("编号 100 / 8 AM", "编号 一 零 零 / 上午八点整", "编号 one zero zero / eight a m"),
 			Triple("编号 100 / 192.168.10.1", "编号 一 零 零 / 一 九 二 点 一 六 八 点 一 零 点 一", "编号 one zero zero / one nine two dot one six eight dot one zero dot one"),
 			Triple("编号 100 / 1.2.3", "编号 一 零 零 / 一 点 二 点 三", "编号 one zero zero / one dot two dot three"),
-			Triple("编号 100 / 200元", "编号 一 零 零 / 二百元", "编号 one zero zero / two hundred yuan"),
+			Triple("编号 100 / 200元", "编号 一 零 零 / 两百元", "编号 one zero zero / two hundred yuan"),
 			Triple("编号 100 / 25℃", "编号 一 零 零 / 25℃", "编号 one zero zero / 25℃"),
 			Triple("编号 100 / -18°", "编号 一 零 零 / -18°", "编号 one zero zero / -18°"),
 			Triple("编号 100 / 50%", "编号 一 零 零 / 50%", "编号 one zero zero / 50%"),
@@ -195,7 +195,7 @@ class NumberPolicyTest {
 			listOf("2", "6", "六", "six"),
 			listOf("3", "16", "十六", "sixteen"),
 			listOf("4", "105", "一百零五", "one hundred five"),
-			listOf("5", "1205", "一千二百零五", "one thousand two hundred five"),
+			listOf("5", "1205", "一千两百零五", "one thousand two hundred five"),
 		)) {
 			val t = threshold.toInt()
 			for ((prefix, sep) in listOf("" to "", "5" to "/", "5" to " - ")) {

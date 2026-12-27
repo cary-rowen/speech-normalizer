@@ -38,7 +38,7 @@ class MoneyBoundariesTest {
 		for (newline in listOf("\n", "\r\n", "\r", "\u000b", "\u000c", "\u0085", "\u2028", "\u2029")) {
 			for ((text, spoken) in listOf(
 				"日期：2026-03-04" to "日期：二 零 二 六年三月四日",
-				"第二项：¥200" to "第二项：二百元",
+				"第二项：¥200" to "第二项：两百元",
 				"折扣：50%" to "折扣：百分之五十",
 				"万" to "万",
 			)) assertEquals("一百元" + newline + spoken, renderMatches("¥100" + newline + text, true, 2))
@@ -62,7 +62,7 @@ class MoneyBoundariesTest {
 				assertEquals(expected, renderMatches(text, true, 2))
 			}
 		}
-		for (space in spaces.dropLast(3)) assertEquals("二万五千元", renderMatches("¥2.5" + space + "万", true))
+		for (space in spaces.dropLast(3)) assertEquals("两万五千元", renderMatches("¥2.5" + space + "万", true))
 		for (prefix in listOf("", "¥", "USD ")) for (number in listOf("0,100", "00,100", "000,100", "0,100.50")) {
 			val text = prefix + number
 			assertEquals(text, renderMatches(text, true, 2))
