@@ -1,38 +1,24 @@
 package org.speechnormalizer
 
-import java.math.BigDecimal
 import java.util.Locale
 
 internal object Money {
 	private val endpoint = Regex(MoneyGrammar.endpoint)
-	private val range = Regex(MoneyGrammar.range)
 	private val number = Regex("[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})++|[0-9]++)(?:\\.[0-9]++)?|\\.[0-9]++)")
-	private data class Endpoint(val amount: String, val currency: String?, val scale: String, val allowed: Set<String>?, val hasSuffix: Boolean)
-	private data class Value(val amount: String, val currency: String) : TextFormats.Value {
+	internal data class Endpoint(val amount: String, val currency: String?, val scale: String, val allowed: Set<String>?, val hasSuffix: Boolean)
+	internal data class Value(val amount: String, val currency: String) : TextFormats.Value {
 		override fun render(words: NumberWords, spellFrom: Int) = words.money(amount, currency)
 	}
 
 	fun parse(raw: String, currencies: Map<String, String>): TextFormats.Value? {
-		val text = ascii(raw)
-		endpoint(text, currencies)?.let { single ->
-			return single.currency?.let { Value(shift(single.amount, single.scale), it) }
-		}
-		val pair = range.matchEntire(text) ?: return null
-		val first = endpoint(pair.groupValues[1], currencies) ?: return null
-		val last = endpoint(pair.groupValues[2], currencies) ?: return null
-		val separator = text.substring(pair.groups[1]!!.range.last + 1, pair.groups[2]!!.range.first).trim()
-		if (separator == "-" || first.allowed == null || last.allowed == null) return null
-		val currency = first.currency ?: return null
-		if (currency != last.currency) return null
-		// A trailing scale may apply to both endpoints unless each has its own unit.
-		if (first.scale != last.scale && !(first.hasSuffix && last.hasSuffix)) return null
-		val firstAmount = shift(first.amount, first.scale)
-		val lastAmount = shift(last.amount, last.scale)
-		if (BigDecimal(firstAmount.replace(",", "")) > BigDecimal(lastAmount.replace(",", ""))) return null
-		return TextFormats.RangeValue(Value(firstAmount, currency), Value(lastAmount, currency))
+		val single = parseEndpoint(ascii(raw), currencies) ?: return null
+		return toValue(single)
 	}
 
-	private fun endpoint(raw: String, currencies: Map<String, String>): Endpoint? {
+	internal fun toValue(endpoint: Endpoint): Value? =
+		endpoint.currency?.let { Value(shift(endpoint.amount, endpoint.scale), it) }
+
+	internal fun parseEndpoint(raw: String, currencies: Map<String, String>): Endpoint? {
 		val groups = endpoint.matchEntire(raw)?.groupValues ?: return null
 		if (groups[3].isNotEmpty() && groups[2] in MoneyGrammar.symbols) return null
 		if (groups[2] in MoneyGrammar.symbols && groups[6] in MoneyGrammar.symbols) return null

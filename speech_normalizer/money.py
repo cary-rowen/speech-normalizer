@@ -2,18 +2,25 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal
 import re
 
 from .currencies import CURRENCY_ALIASES, SYMBOL_CURRENCIES
-from .values import Money, Pair
+from .values import Money
 
 HORIZONTAL_SPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 SPACE = HORIZONTAL_SPACE + "*"
 SPACE_POSSESSIVE = HORIZONTAL_SPACE + "*+"
-CURRENCY = "(?:" + "|".join(re.escape(s) for s in sorted(CURRENCY_ALIASES, key=len, reverse=True)) + ")"
+CURRENCY = (
+	"(?=["
+	+ re.escape("".join(dict.fromkeys(s[0] for s in CURRENCY_ALIASES)))
+	+ "])(?:"
+	+ "|".join(re.escape(s) for s in sorted(CURRENCY_ALIASES, key=len, reverse=True))
+	+ ")"
+)
 PREFIX = (
-	"(?:"
+	"(?=["
+	+ re.escape("".join(dict.fromkeys(s[0] for s in CURRENCY_ALIASES)))
+	+ "])(?:"
 	+ "|".join(
 		re.escape(s)
 		for s in sorted(CURRENCY_ALIASES, key=len, reverse=True)
@@ -45,24 +52,19 @@ TAIL = rf"(?!{SPACE}[$¥￥€£]{SPACE}[\d.．]){SPACE}{CURRENCY}{UNIT_END}"
 BARE = rf"{RAW_NUMBER}{RAW_SCALE}"
 WITH_PREFIX = rf"{HEAD}{BARE}(?:{TAIL})?"
 WITH_SUFFIX = rf"{BARE}{TAIL}"
-ANY_ENDPOINT = rf"(?:{HEAD})?{BARE}(?:{TAIL})?"
-SEPARATOR = rf"{SPACE}[-–—~～至到]{SPACE}"
 INITIALS = re.escape("".join(dict.fromkeys(s[0] for s in CURRENCY_ALIASES)))
-_CANDIDATE = (
-	rf"(?=[\d+＋\-－−.．{INITIALS}])(?<![A-Za-z0-9_.,．])(?:"
-	rf"(?:{WITH_PREFIX}|{WITH_SUFFIX})(?:{SEPARATOR}{ANY_ENDPOINT}(?:{SEPARATOR}{ANY_ENDPOINT})*+)?+|"
-	rf"{BARE}{SEPARATOR}(?:{WITH_PREFIX}|{WITH_SUFFIX})(?:{SEPARATOR}{ANY_ENDPOINT})*+)"
-)
+_CANDIDATE = rf"(?=[\d+＋\-－−.．{INITIALS}])(?<![A-Za-z0-9_.,．])(?:{WITH_PREFIX}|{WITH_SUFFIX})"
 # Validate after consuming the candidate; a rejected tail must not restart inside an amount.
 _LABEL_POSSESSIVE = rf"{PREFIX}{SPACE_POSSESSIVE}(?:[$¥￥€£]{SPACE_POSSESSIVE})?"
-_OP_TAIL = rf"[:：/／+＋\-－−–—~～至到](?:{SPACE_POSSESSIVE}[+＋\-－−–—])?{SPACE_POSSESSIVE}"
+_OP_TAIL = rf"[:：/／+＋\-－−–—~～](?:{SPACE_POSSESSIVE}[+＋\-－−–—])?{SPACE_POSSESSIVE}"
 _PROTECTED_ENDPOINT = (
 	rf"(?:[+＋\-－−]?{_LABEL_POSSESSIVE})?{RAW_NUMBER}"
 	rf"(?:{SPACE_POSSESSIVE}(?:[十百千万亿兆萬億]++|[A-Za-z]++))?"
 	rf"(?:{SPACE_POSSESSIVE}{CURRENCY}{UNIT_END})?"
 )
 INVALID_TAIL = (
-	rf"(?:[\d_@$¥￥€£]|\s*+(?:[\d]|[^\W\d_]|[%％‰°℃℉]|[.,．][.．]?\d)|"
+	rf"(?!(?:{SPACE_POSSESSIVE}[至到]|{HORIZONTAL_SPACE}++(?ai:to)(?={HORIZONTAL_SPACE})){SPACE_POSSESSIVE}(?:{PREFIX}|[\d+＋\-－−.．]))"
+	rf"(?:[\d_@$¥￥€£]|{SPACE_POSSESSIVE}(?:[\d]|[^\W\d_]|[%％‰°℃℉]|[.,．][.．]?\d)|"
 	rf"{SPACE_POSSESSIVE}{_OP_TAIL}{_PROTECTED_ENDPOINT})"
 )
 TOKEN = (
@@ -73,8 +75,7 @@ ENDPOINT = (
 	rf"([+-]?)(?:({PREFIX})(?:{SPACE_POSSESSIVE}([$¥￥€£]))?{SPACE_POSSESSIVE})?"
 	rf"([+-]?(?:[0-9][0-9,.]*|\.[0-9]+))(?:{SPACE_POSSESSIVE}((?ai:{SCALE})))?(?:{SPACE_POSSESSIVE}({CURRENCY}))?"
 )
-_ENDPOINT = re.compile(ENDPOINT)
-_RANGE = re.compile(rf"({ANY_ENDPOINT}){SEPARATOR}({ANY_ENDPOINT})")
+ENDPOINT_PATTERN = re.compile(ENDPOINT)
 _NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})++|[0-9]++)(?:\.[0-9]++)?|\.[0-9]++)")
 
 
@@ -87,12 +88,10 @@ class _Endpoint:
 	amount: str
 	currency: str | None
 	scale: str
-	allowed: frozenset[str] | None
-	has_suffix: bool
 
 
 def _endpoint(raw: str, currencies: Mapping[str, str]) -> _Endpoint | None:
-	match = _ENDPOINT.fullmatch(raw)
+	match = ENDPOINT_PATTERN.fullmatch(raw)
 	if match is None:
 		return None
 	sign, prefix, symbol, number, scale, suffix = match.groups()
@@ -117,7 +116,7 @@ def _endpoint(raw: str, currencies: Mapping[str, str]) -> _Endpoint | None:
 	normalized_scale = (scale or "").lower()
 	if normalized_scale and normalized_scale not in SCALES:
 		return None
-	return _Endpoint(sign + number, code, normalized_scale, allowed, bool(suffix))
+	return _Endpoint(sign + number, code, normalized_scale)
 
 
 def _shift(raw: str, power: int) -> str:
@@ -130,39 +129,11 @@ def _shift(raw: str, power: int) -> str:
 	return sign + whole + ("." + fraction if fraction else "")
 
 
-def parse_money(raw: str, currencies: Mapping[str, str]) -> Money | Pair | None:
-	"""Resolve exact amounts; ambiguous ranges and conflicting currencies remain unchanged."""
+def parse_money(raw: str, currencies: Mapping[str, str]) -> Money | None:
+	"""Resolve one explicit amount; ambiguous or conflicting currencies remain unchanged."""
 	single = _endpoint(raw, currencies)
-	if single is not None:
-		return (
-			Money(_shift(single.amount, SCALES.get(single.scale, 0)), single.currency)
-			if single.currency
-			else None
-		)
-	range_match = _RANGE.fullmatch(raw)
-	if range_match is None:
-		return None
-	first = _endpoint(range_match[1], currencies)
-	if first is None:
-		return None
-	last = _endpoint(range_match[2], currencies)
-	if last is None:
-		return None
-	separator = raw[range_match.end(1) : range_match.start(2)].strip()
-	if separator == "-" or first.allowed is None or last.allowed is None:
-		return None
-	if first.currency is None or first.currency != last.currency:
-		return None
-	# A trailing scale may apply to both endpoints unless each has its own unit.
-	if first.scale != last.scale and not (first.has_suffix and last.has_suffix):
-		return None
-	code = first.currency
-	first_amount = _shift(first.amount, SCALES.get(first.scale, 0))
-	last_amount = _shift(last.amount, SCALES.get(last.scale, 0))
-	if Decimal(first_amount.replace(",", "")) > Decimal(last_amount.replace(",", "")):
-		return None
-	return Pair(
-		Money(first_amount, code),
-		Money(last_amount, code),
-		"to",
+	return (
+		Money(_shift(single.amount, SCALES.get(single.scale, 0)), single.currency)
+		if single is not None and single.currency
+		else None
 	)

@@ -19,7 +19,7 @@ class QuantityAndVersionBoundariesTest {
 			val text = head + separator + "1.3-1.4"
 			assertEquals(text, renderMatches(text, false, 2))
 		}
-		assertEquals("one point two to one point three", renderMatches("1.2-1.3", false))
+		assertEquals("one point two-one point three", renderMatches("1.2-1.3", false))
 		assertEquals("v one dot two, one point three", renderMatches("v1.2, 1.3", false))
 	}
 
@@ -75,7 +75,7 @@ class QuantityAndVersionBoundariesTest {
 				}
 			}
 		}
-		assertEquals("app2-zero dot one dot one two.zip", renderMatches("app2-0.1.12.zip", false))
+		assertEquals("app2-0.1.12.zip", renderMatches("app2-0.1.12.zip", false))
 		for (text in listOf("𝟙:.5", "𝟙,.5", "1,.5", "2026-03-04T12：30+08.5", "2026-03-04T12:30 +08:00 +09.5",
 			"2026-03-04T12:3０ +.5", "2026-03-04T12:30 +0８:00 +.5",
 			"10% -20.5", "10% - 20.5", "10% - 2000", "10% - 20% - 30%", "1%+2+3.5", "10% - 20.5 +30%", "1%+2+3000", "10℃ - 20.5 +30℃",
@@ -88,10 +88,11 @@ class QuantityAndVersionBoundariesTest {
 		assertEquals("10% - 20.5\n正百分之三十", renderMatches("10% - 20.5\n+30%", true))
 		assertEquals("Release - v one dot two dot three", renderMatches("Release - v1.2.3", false))
 		assertEquals("foo-v one dot two dot three", renderMatches("foo-v1.2.3", false))
-		assertEquals("app1.2-v one dot three.zip", renderMatches("app1.2-v1.3.zip", false))
+		assertEquals("app1.2-v1.3.zip", renderMatches("app1.2-v1.3.zip", false))
 		assertEquals("one yuan—\nfifty percent", renderMatches("¥1—\n50%", false))
-		assertEquals("one yuan to two yuan—\ntwo point five", renderMatches("¥1—¥2—\n2.5", false))
-		assertEquals("duration:twelve minutes thirty seconds, fifty percent", renderMatches("duration:12:30, 50%", false))
+		assertEquals("one yuan—two yuan—\ntwo point five", renderMatches("¥1—¥2—\n2.5", false))
+		assertEquals("duration:12:30, fifty percent", renderMatches("duration:12:30, 50%", false))
+		assertEquals("duration:one two:three zero, fifty percent", TextFormats.normalize("duration:12:30, 50%", false, 2))
 		assertEquals("one point five KiB/s", renderMatches("1.5KiB/s", false))
 	}
 

@@ -1,11 +1,11 @@
 [
 	{
 		"input": "08:05",
-		"output": "08:05"
+		"output": "零 八:零 五"
 	},
 	{
 		"input": "02:00",
-		"output": "02:00"
+		"output": "零 二:零 零"
 	},
 	{
 		"input": "10000",
@@ -25,7 +25,7 @@
 	},
 	{
 		"input": "03/04/2026",
-		"output": "03/04/2026"
+		"output": "零 三/零 四/二千零二十六"
 	},
 	{
 		"input": "EUR 12",
@@ -48,7 +48,7 @@
 	},
 	{
 		"input": "8時5分0.5秒",
-		"output": "八點零五分零 點 五秒"
+		"output": "八時五分零 點 五秒"
 	},
 	{
 		"input": "人民幣12.05元",
@@ -60,7 +60,7 @@
 	},
 	{
 		"input": "耗時1時30分",
-		"output": "耗時一小時三十分零秒"
+		"output": "耗時一時三十分"
 	},
 	{
 		"input": "2PM",
@@ -80,6 +80,6 @@
 	},
 	{
 		"input": "NewAISound-0.1.12.nvda-addon",
-		"output": "NewAISound-零 點 一 點 一 二.nvda-addon"
+		"output": "NewAISound-0.1.12.nvda-addon"
 	}
 ]

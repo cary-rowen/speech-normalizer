@@ -93,3 +93,10 @@ $192.168.10.1:8080	2	$192.168.10.1:8080	$192.168.10.1:8080
 192.168.10.1/24%	2	192.168.10.1/24%	192.168.10.1/24%
 https://example.com/?redirect=http://192.168.10.1	2	https://example.com/?redirect=http://192.168.10.1	https://example.com/?redirect=http://192.168.10.1
 http://example.com/?email=a@192.168.10.1	2	http://example.com/?email=a@192.168.10.1	http://example.com/?email=a@192.168.10.1
+http://192.168.01.1	2	http://192.168.01.1	http://192.168.01.1
+192.168.01.1:80	2	192.168.01.1:80	192.168.01.1:80
+192.168.01.1/24	2	192.168.01.1/24	192.168.01.1/24
+192.168..1.1	2	192.168..1.1	192.168..1.1
+1.2.3.4.5/24	2	1.2.3.4.5/24	1.2.3.4.5/24
+10.0.19045.4046	4	十 点 零 点 一 九 零 四 五 点 四 零 四 六	ten dot zero dot one nine zero four five dot four zero four six
+256.168.10.1	4	二百五十六 点 一百六十八 点 十 点 一	two hundred fifty six dot one hundred sixty eight dot ten dot one

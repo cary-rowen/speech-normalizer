@@ -6,10 +6,30 @@ from speech_normalizer import Date, Time, normalize, scan
 
 class ClockAndDateValidationTests(unittest.TestCase):
 	def test_clock_tails_cannot_expose_partial_values(self):
-		for head in ("12点30分", "duration:12:30"):
-			for tail in (":5", ":５", "+ .5", "+ -.5", "++08:00 +.5", "+ .5 +3000"):
-				text = head + tail
-				self.assertEqual(text, normalize(text, "en-US", spell_from=2, preserve_integers=True))
+		for tail in (":5", ":５", "+ .5", "+ -.5", "++08:00 +.5", "+ .5 +3000"):
+			text = "12点30分" + tail
+			self.assertEqual(text, normalize(text, "en-US", spell_from=2, preserve_integers=True))
+		for tail in ("+ .5", "+ -.5", "++08:00 +.5", "+ .5 +3000"):
+			text = "duration:12:30" + tail
+			self.assertEqual(text, normalize(text, "en-US", spell_from=2, preserve_integers=True))
+		self.assertEqual(
+			"duration:12:30:５",
+			normalize(
+				"duration:12:30:５",
+				"en-US",
+				spell_from=2,
+				preserve_integers=True,
+				preserve_unicode_numbers=True,
+			),
+		)
+		self.assertEqual(
+			"duration:one two:three zero:5",
+			normalize("duration:12:30:5", "en-US", spell_from=2, preserve_integers=True),
+		)
+		self.assertEqual(
+			"duration:12:30:5",
+			normalize("duration:12:30:5", "en-US", spell_from=4, preserve_integers=True),
+		)
 		self.assertEqual("twelve thirty, plus zero point five", normalize("12点30分, +.5", "en-US"))
 		self.assertEqual("twelve thirty\nplus zero point five", normalize("12点30分\n+.5", "en-US"))
 		for head in ("2026-03-04T12:30+08:00", "12点30分", "duration:12:30"):
@@ -25,7 +45,9 @@ class ClockAndDateValidationTests(unittest.TestCase):
 			for address in ("aa:11:bb:22:cc:33", "2001:db8:0:0:0:0:0:1", "2001:db8::1"):
 				text = label + address
 				self.assertEqual(text, normalize(text, "en-US", spell_from=2, preserve_integers=True))
-		self.assertEqual("duration:twelve minutes thirty seconds", normalize("duration:12:30", "en-US"))
+		self.assertEqual("duration:twelve:thirty", normalize("duration:12:30", "en-US"))
+		self.assertEqual("time:twelve thirty", normalize("time:12点30分", "en-US"))
+		self.assertEqual("time:eight oh five a m", normalize("time:08:05 AM", "en-US"))
 
 	def test_invalid_timezones_do_not_expose_decimal_fragments(self):
 		for sign in ("+", "-", "－", "＋", "−", "–", "—"):
@@ -65,10 +87,15 @@ class ClockAndDateValidationTests(unittest.TestCase):
 				for tail in ("20,000", "20,50%", "20,2026-03-04", "20.5", ".5", "20 + .5"):
 					text = "¥100" + operator + space + tail
 					self.assertEqual(normalize(text, "zh-CN", spell_from=2, preserve_integers=True), text)
-		for separator in ("-", "−", "–", "－"):
+		for separator in ("-", "/"):
+			source = f"29{separator}02{separator}2024"
 			self.assertEqual(
-				normalize(f"29{separator}02{separator}2024", "zh-CN", preserve_integers=True),
-				"二 零 二 四年二月二十九日",
+				normalize(source, "zh-CN", preserve_integers=True),
+				source,
+			)
+			self.assertEqual(
+				normalize(source, "zh-CN", spell_from=2, preserve_integers=True),
+				f"二 九{separator}零 二{separator}二 零 二 四",
 			)
 
 	def test_long_clock_candidates_remain_whole(self):

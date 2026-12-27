@@ -4,13 +4,9 @@
 08:05 AM	上午八点零五分	eight oh five a m
 8.05 PM	晚上八点零五分	eight oh five p m
 12點30分	十二点三十分	twelve thirty
-时长1時30分	时长一小时三十分零秒	时长one hour thirty minutes zero seconds
-耗时1时30分	耗时一小时三十分零秒	耗时one hour thirty minutes zero seconds
-countdown 01:30	countdown 一分三十秒	countdown one minute thirty seconds
-比例3:2	比例三比二	比例three to two
-score 2:1	score 二比一	score two to one
+比例3:2	比例3:2	比例3:2
+score 2:1	score 2:1	score 2:1
 3月4日	三月四日	March fourth
-29/02/2024	二 零 二 四年二月二十九日	February twenty ninth two thousand twenty four
 2026-03-04T08:05Z	二 零 二 六年三月四日 八点零五分协调世界时	March fourth two thousand twenty six eight oh five UTC
 2026-03-04T08:05+08:00	二 零 二 六年三月四日 八点零五分协调世界时加八小时	March fourth two thousand twenty six eight oh five UTC plus eight hours
 １００．５０元	一百元五角	one hundred yuan fifty fen
@@ -18,70 +14,47 @@ score 2:1	score 二比一	score two to one
 12．56℃	12．56℃	12．56℃
 １０.５%	１０.５%	１０.５%
 2026-03-０４	2026-03-０４	2026-03-０４
-10℃ -20℃	10℃ -20℃	10℃ -20℃
+10℃-20℃	十摄氏度-二十摄氏度	ten degrees Celsius-twenty degrees Celsius
+10℃ -20℃	十摄氏度 -二十摄氏度	ten degrees Celsius -twenty degrees Celsius
 10℃12345.6	10℃12345.6	10℃12345.6
-1000℃-2000℃	1000℃-2000℃	1000℃-2000℃
-03/04/2026	03/04/2026	03/04/2026
+1000℃-2000℃	一千摄氏度-二千摄氏度	one thousand degrees Celsius-two thousand degrees Celsius
+10℃-20℉	10℃-20℉	10℃-20℉
 12:30.5	12:30.5	12:30.5
-08:05	08:05	08:05
 12．2026-03-04	12．2026-03-04	12．2026-03-04
 文件.0.1.12	文件.0.1.12	文件.0.1.12
 -2026.03.04T12:30+08.5	-2026.03.04T12:30+08.5	-2026.03.04T12:30+08.5
 1.2.3-1.4	1.2.3-1.4	1.2.3-1.4
 1%/2 % +3.5	1%/2 % +3.5	1%/2 % +3.5
-已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 3–14%。	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 百分之三至百分之十四。	已知取舍：前阶段参数平滑使部分未开启增强的高语速合成耗时增加约 three percent to fourteen percent。
-3–14%	百分之三至百分之十四	three percent to fourteen percent
-3-14%	百分之三至百分之十四	three percent to fourteen percent
-3%–14%	百分之三至百分之十四	three percent to fourteen percent
-3%-14%	百分之三至百分之十四	three percent to fourteen percent
-3 – 14%	百分之三至百分之十四	three percent to fourteen percent
-3– 14%	百分之三至百分之十四	three percent to fourteen percent
-3 –14%	百分之三至百分之十四	three percent to fourteen percent
-3.5–14.2%	百分之三 点 五至百分之十四 点 二	three point five percent to fourteen point two percent
-3.5-14.2%	百分之三 点 五至百分之十四 点 二	three point five percent to fourteen point two percent
-.5–1.5%	百分之零 点 五至百分之一 点 五	zero point five percent to one point five percent
--3–14%	负百分之三至百分之十四	minus three percent to fourteen percent
--10–-2%	负百分之十至负百分之二	minus ten percent to minus two percent
-3–14‰	千分之三至千分之十四	three per mille to fourteen per mille
-3‰–14‰	千分之三至千分之十四	three per mille to fourteen per mille
-10％～20.5％	百分之十至百分之二十 点 五	ten percent to twenty point five percent
-3-14	三至十四	three to fourteen
-50-80	五十至八十	fifty to eighty
-3–14	三至十四	three to fourteen
-3– 14	三至十四	three to fourteen
-3 –14	三至十四	three to fourteen
-3.5-14.2	三 点 五至十四 点 二	three point five to fourteen point two
-1,000-2,000	一千至二千	one thousand to two thousand
-1000–2000	一千至二千	one thousand to two thousand
--5–10	负五至十	minus five to ten
--10–-2	负十至负二	minus ten to minus two
-10-20KB/s	十至二十KB/s	ten to twenty KB/s
-50%-10%	50%-10%	50%-10%
-50%–50%	50%–50%	50%–50%
-14–3%	百分之十四至百分之三	fourteen percent to three percent
-50%–10%	百分之五十至百分之十	fifty percent to ten percent
-10–3	十至三	ten to three
-3 - 14%	3 - 14%	3 - 14%
+3%–14%	百分之三–百分之十四	three percent–fourteen percent
+3%-14%	百分之三-百分之十四	three percent-fourteen percent
+.5–1.5%	零 点 五–一 点 五%	zero point five–one point five%
+3‰–14‰	千分之三–千分之十四	three per mille–fourteen per mille
+10％～20.5％	百分之十～百分之二十 点 五	ten percent～twenty point five percent
+50%-10%	百分之五十-百分之十	fifty percent-ten percent
+50%–50%	百分之五十–百分之五十	fifty percent–fifty percent
+50%–10%	百分之五十–百分之十	fifty percent–ten percent
 3–14–20%	3–14–20%	3–14–20%
 3.5–14.2–20%	3.5–14.2–20%	3.5–14.2–20%
 10–20–30	10–20–30	10–20–30
 3-14-	3-14-	3-14-
 3–14%–	3–14%–	3–14%–
-50-80元/人	50-80元/人	50-80元/人
-50元～80元/人	五十元至八十元/人	fifty yuan to eighty yuan/人
+50元～80元/人	五十元～八十元/人	fifty yuan～eighty yuan/人
+10元-20元	十元-二十元	ten yuan-twenty yuan
+10元到20元	十元到二十元	ten yuan到twenty yuan
+10元至20元	十元至二十元	ten yuan至twenty yuan
+10元-20美元	10元-20美元	10元-20美元
+1～2万元	1～2万元	1～2万元
 雾  最高-10° 最低-18°	雾  最高负十度 最低负十八度	雾  最高minus ten degrees 最低minus eighteen degrees
 -18°	负十八度	minus eighteen degrees
 45°	四十五度	forty five degrees
 -0.5°	负零 点 五度	minus zero point five degrees
 +1°	正一度	plus one degree
 1.0°	一 点 零度	one point zero degree
+10°-18°	十度-十八度	ten degrees-eighteen degrees
 Fog  High -10° Low -18°	Fog  High 负十度 Low 负十八度	Fog  High minus ten degrees Low minus eighteen degrees
 It is -18° today	It is 负十八度 today	It is minus eighteen degrees today
 Turn -45° left	Turn 负四十五度 left	Turn minus forty five degrees left
 室温 -10° CPU 45°	室温 负十度 CPU 四十五度	室温 minus ten degrees CPU forty five degrees
-10-18°	10-18°	10-18°
-30-40°	30-40°	30-40°
--10–-5°	-10–-5°	-10–-5°
 10-20°C	10-20°C	10-20°C
 3-14%°	3-14%°	3-14%°
 ¥100°	¥100°	¥100°
@@ -89,3 +62,17 @@ Turn -45° left	Turn 负四十五度 left	Turn minus forty five degrees left
 12点30分°	12点30分°	12点30分°
 时长 01:02°	时长 01:02°	时长 01:02°
 18°／s	18°／s	18°／s
+package-0.1.12.zip	package-0.1.12.zip	package-0.1.12.zip
+0.1.12-1	0.1.12-1	0.1.12-1
+version 1.2-3	version 1.2-3	version 1.2-3
+192.168..1.1	192.168..1.1	192.168..1.1
+1.2.3.4.5/24	1.2.3.4.5/24	1.2.3.4.5/24
+https://192.168.01.1/a	https://192.168.01.1/a	https://192.168.01.1/a
+v1.2.345	v一 点 二 点 三 四 五	v one dot two dot three four five
+10元 到 20元	十元 到 二十元	ten yuan 到 twenty yuan
+10元 至 20元	十元 至 二十元	ten yuan 至 twenty yuan
+10 USD to 20 USD	十美元 to 二十美元	ten US dollars to twenty US dollars
+5%-15%：限时	百分之五-百分之十五：限时	five percent-fifteen percent：限时
+10元-20元：优惠	十元-二十元：优惠	ten yuan-twenty yuan：优惠
+2026-03-04 - 2026-03-05	二 零 二 六年三月四日 - 二 零 二 六年三月五日	March fourth two thousand twenty six - March fifth two thousand twenty six
+3月4日~3月5日	三月四日~三月五日	March fourth~March fifth

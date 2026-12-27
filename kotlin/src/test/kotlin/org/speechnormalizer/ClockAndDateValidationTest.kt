@@ -6,10 +6,17 @@ import org.junit.Test
 
 class ClockAndDateValidationTest {
 	@Test fun clocksMustValidateEveryFieldAndTail() {
-		for (head in listOf("12点30分", "duration:12:30")) for (tail in listOf(":5", ":５", "+ .5", "+ -.5", "++08:00 +.5", "+ .5 +3000")) {
-			val text = head + tail
+		for (tail in listOf(":5", ":５", "+ .5", "+ -.5", "++08:00 +.5", "+ .5 +3000")) {
+			val text = "12点30分" + tail
 			assertEquals(text, renderMatches(text, false, 2))
 		}
+		for (tail in listOf("+ .5", "+ -.5", "++08:00 +.5", "+ .5 +3000")) {
+			val text = "duration:12:30" + tail
+			assertEquals(text, renderMatches(text, false, 2))
+		}
+		assertEquals("duration:12:30:５", TextFormats.normalize("duration:12:30:５", false, 2))
+		assertEquals("duration:one two:three zero:5", TextFormats.normalize("duration:12:30:5", false, 2))
+		assertEquals("duration:12:30:5", TextFormats.normalize("duration:12:30:5", false, 4))
 		for (text in listOf("１２点30分", "12点３０分", "12点30分45.５秒")) {
 			assertEquals(text, renderMatches(text, false, 2))
 		}
@@ -27,7 +34,10 @@ class ClockAndDateValidationTest {
 				assertEquals(text, renderMatches(text, false, 2))
 			}
 		}
-		assertEquals("duration:twelve minutes thirty seconds", renderMatches("duration:12:30", false))
+		assertEquals("duration:12:30", TextFormats.normalize("duration:12:30", false))
+		assertEquals("duration:one two:three zero", TextFormats.normalize("duration:12:30", false, 2))
+		assertEquals("time:twelve thirty", renderMatches("time:12点30分", false))
+		assertEquals("time:eight oh five a m", renderMatches("time:08:05 AM", false))
 	}
 
 	@Test fun invalidTimezonesDoNotExposeDecimalFragments() {
@@ -60,7 +70,8 @@ class ClockAndDateValidationTest {
 		}
 		assertEquals("负零 点 零 五", renderMatches("-.05", true))
 		assertEquals("零 零 点 一 二", renderMatches("00.12", true))
-		assertEquals("😀零 点 一 点 一 二", renderMatches("😀0.1.12", true))
+		assertEquals("😀零 点 一 点 十二", renderMatches("😀0.1.12", true))
+		assertEquals("😀零 点 一 点 一 二", renderMatches("😀0.1.12", true, 2))
 		val long = "1." + "2".repeat(4096) + ".3"
 		assertEquals(4096, renderMatches(long, false).split(' ').count { it == "two" })
 		assertTrue(TextFormats.find("9".repeat(4096)).isEmpty())
@@ -73,7 +84,9 @@ class ClockAndDateValidationTest {
 			"2026-12-15T08:05Zone", "id2026年12月16日", "2026/12/16suffix")) {
 			for (chinese in listOf(true, false)) assertEquals(text, renderMatches(text, chinese))
 		}
-		assertEquals("三点十五分", renderMatches("3时15分", true))
+		assertEquals("3时15分", renderMatches("3时15分", true))
+		assertEquals("3时一 五分", TextFormats.normalize("3时15分", true, 2))
+		assertEquals("三点十五分", renderMatches("3点15分", true))
 	}
 
 	@Test fun timeLabelsDoNotConsumeWordPrefixes() {
@@ -94,6 +107,7 @@ class ClockAndDateValidationTest {
 			val valid = year != 0 && runCatching { java.time.LocalDate.of(year, month, day) }.isSuccess
 			assertEquals(text, valid, TextFormats.find(text).any { it.value != null })
 		}
-		assertEquals("耗时一小时三十分零秒", renderMatches("耗时1时30分", true))
+		assertEquals("耗时1时30分", renderMatches("耗时1时30分", true))
+		assertEquals("耗时1时三 零分", TextFormats.normalize("耗时1时30分", true, 2))
 	}
 }

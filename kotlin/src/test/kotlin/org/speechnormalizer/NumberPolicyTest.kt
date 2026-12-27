@@ -44,8 +44,12 @@ class NumberPolicyTest {
 		val pairDecimals = TextFormats.find("12.50/100.50")
 		assertEquals(2, pairDecimals.size)
 		assertTrue(pairDecimals.all { it.plainNumber })
+		val compoundInt = TextFormats.find("3-14")
+		assertEquals(listOf(0 to 1, 2 to 4), compoundInt.map { it.start to it.end })
+		assertTrue(compoundInt.all { it.plainNumber })
+		assertEquals("3-一 四", TextFormats.normalize("3-14", true, 2))
 		for (nonPlain in listOf(
-			"100%", "18°", "2026/03/04", "1.2.3", "192.168.10.1", "3-14",
+			"100%", "18°", "2026/03/04", "1.2.3", "192.168.10.1",
 			"16/100.txt", "16/100/200", "16/100+20%", "10%℃",
 		)) {
 			val matches = TextFormats.find(nonPlain)
@@ -59,12 +63,12 @@ class NumberPolicyTest {
 		assertEquals(2, versionSlash.size)
 		assertFalse(versionSlash[0].plainNumber)
 		assertFalse(versionSlash[1].plainNumber)
-		assertEquals("一 点 二 点 三", versionSlash[0].render(true, 2))
+		assertEquals(null, versionSlash[0].render(true, 2))
 		assertEquals(null, versionSlash[1].render(true, 2))
 	}
 
 	@Test fun slashCandidatesKeepProtectedOperandsWhole() {
-		// 1.2.3/100 is excluded here because 1.2.3 is a recognized Version (verified below).
+		// Tight slash suffixes on dotted numbers or versions (e.g. 1.2.3/100) stay protected whole.
 		for (source in listOf(
 			"/16/100", "path/16/100", "https://example.org/16/100", "16/100.txt", "1e3/100",
 			"1,23/100", "1234a/100", "16/100foo", "16/100/", "16/100%", "16/100+20%",
@@ -79,19 +83,22 @@ class NumberPolicyTest {
 			"16/100          - 200", "16/100          - 200 + 300", "16/100          USD",
 			"16/100          AM", "16/100          %", "16/100:200", "16/100..5", "10/20/30",
 			"100/200/300", "16/100/200/300", "16/100/foo/200", "03/04/26", "2026/02/29",
-			"2026/13/10", "03/04/2026", "100/50%", "100/200元", "100/25℃", "100/25°",
+			"2026/13/10", "100/50%", "100/200元", "100/25℃", "100/25°",
 			"100/2026-03-04", "100/1.2.3", "100/192.168.10.1", "100/200KB/s/foo", "6/100B",
 			"100MB/200MB", "16/2000万", "192.168.10.1/100", "１２/１００", "16/１００", "16/100．5",
 		)) {
 			assertEquals(source, source, TextFormats.normalize(source, true, 2))
 			assertEquals(source, source, TextFormats.normalize(source, false, 2))
 		}
+		assertEquals("零 三/零 四/二 零 二 六", TextFormats.normalize("03/04/2026", true, 2))
+		assertEquals("zero three/zero four/two zero two six", TextFormats.normalize("03/04/2026", false, 2))
+		assertEquals("03/04/2026", TextFormats.normalize("03/04/2026", true, 9))
 	}
 
 	@Test fun slashPreservesVersionsAndDoesNotHijackRhsSemantics() {
 		for ((source, zh, en) in listOf(
-			Triple("1.2.3/100", "一 点 二 点 三/100", "one dot two dot three/100"),
-			Triple("version 1.2/100", "version 一 点 二/100", "version one dot two/100"),
+			Triple("1.2.3/100", "1.2.3/100", "1.2.3/100"),
+			Triple("version 1.2/100", "version 1.2/100", "version 1.2/100"),
 			Triple("v1.2/100", "v1.2/100", "v1.2/100"),
 			Triple("192.168.10.1/24", "一 九 二 点 一 六 八 点 一 零 点 一/24", "one nine two dot one six eight dot one zero dot one/24"),
 			Triple("16/100 / 2026-03-04", "一 六/一 零 零 / 二 零 二 六年三月四日", "one six/one zero zero / March fourth two thousand twenty six"),
@@ -146,7 +153,13 @@ class NumberPolicyTest {
 						val source = prefix + sep + digits
 						assertEquals("input=$source chinese=$chinese threshold=$threshold",
 							prefix + sep + expectedInt, TextFormats.normalize(source, chinese, threshold))
-						assertTrue(source, TextFormats.find(source).isEmpty())
+						val found = TextFormats.find(source)
+						if (sep == " - ") {
+							assertEquals(source, listOf(0 to prefix.length, prefix.length + sep.length to source.length), found.map { it.start to it.end })
+							assertTrue(source, found.all { it.plainNumber })
+						} else {
+							assertTrue(source, found.isEmpty())
+						}
 					}
 					if (length >= 2) {
 						val leadingZero = "0" + "1".repeat(length - 1)
@@ -163,10 +176,16 @@ class NumberPolicyTest {
 							val source = prefix + sep + dec
 							assertEquals("input=$source chinese=$chinese threshold=$threshold",
 								prefix + sep + spelled + frac, TextFormats.normalize(source, chinese, threshold))
-							val match = TextFormats.find(source).single()
-							assertTrue(source, match.plainNumber)
-							assertEquals(prefix.length + sep.length, match.start)
-							assertEquals(source.length, match.end)
+							val found = TextFormats.find(source)
+							if (sep == " - ") {
+								assertEquals(source, listOf(0 to prefix.length, prefix.length + sep.length to source.length), found.map { it.start to it.end })
+								assertTrue(source, found.all { it.plainNumber })
+							} else {
+								val match = found.single()
+								assertTrue(source, match.plainNumber)
+								assertEquals(prefix.length + sep.length, match.start)
+								assertEquals(source.length, match.end)
+							}
 						}
 					}
 				}
@@ -201,7 +220,8 @@ class NumberPolicyTest {
 		}
 		assertEquals("10%℃ 二 零 零", TextFormats.normalize("10%℃ 200", true, 2))
 		assertEquals("10%℃ two zero zero", TextFormats.normalize("10%℃ 200", false, 2))
-		assertEquals("百分之三至百分之十四 二十五摄氏度", TextFormats.normalize("3-14% 25℃", true, 2))
+		assertEquals("3-一 四% 二十五摄氏度", TextFormats.normalize("3-14% 25℃", true, 2))
+		assertEquals("百分之三-百分之十四 二十五摄氏度", TextFormats.normalize("3%-14% 25℃", true, 2))
 	}
 
 	@Test fun quantityTailHelperMatchesGeneratedGrammar() {

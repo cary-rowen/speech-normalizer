@@ -1,11 +1,11 @@
 [
 	{
 		"input": "08:05",
-		"output": "08:05"
+		"output": "zero eight:zero five"
 	},
 	{
 		"input": "14:00",
-		"output": "14:00"
+		"output": "fourteen:zero zero"
 	},
 	{
 		"input": "12:00 AM",
@@ -17,7 +17,7 @@
 	},
 	{
 		"input": "03/04/2026",
-		"output": "03/04/2026"
+		"output": "zero three/zero four/two thousand twenty six"
 	},
 	{
 		"input": "2026-02-29",
@@ -72,11 +72,11 @@
 	},
 	{
 		"input": "duration 90:05",
-		"output": "duration ninety minutes five seconds"
+		"output": "duration ninety:zero five"
 	},
 	{
 		"input": "elapsed 01:01:01",
-		"output": "elapsed one hour one minute one second"
+		"output": "elapsed zero one:zero one:zero one"
 	},
 	{
 		"input": "1:02 / 3:45",
@@ -84,11 +84,11 @@
 	},
 	{
 		"input": "12:60",
-		"output": "12:60"
+		"output": "twelve:sixty"
 	},
 	{
 		"input": "12:30:60",
-		"output": "12:30:60"
+		"output": "twelve:thirty:sixty"
 	},
 	{
 		"input": "track001.mp3",
@@ -178,11 +178,11 @@
 	},
 	{
 		"input": "ratio 12 : 30",
-		"output": "ratio twelve to thirty"
+		"output": "ratio twelve : thirty"
 	},
 	{
 		"input": "underscore 12:30",
-		"output": "underscore 12:30"
+		"output": "underscore twelve:thirty"
 	},
 	{
 		"input": "123+tag@example.com",
@@ -285,6 +285,6 @@
 	},
 	{
 		"input": "NewAISound-0.1.12.nvda-addon",
-		"output": "NewAISound-zero dot one dot one two.nvda-addon"
+		"output": "NewAISound-0.1.12.nvda-addon"
 	}
 ]

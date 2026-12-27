@@ -87,9 +87,9 @@ class BoundaryTests(unittest.TestCase):
 
 	def test_explicit_formats_and_offsets_remain_supported(self):
 		for source, expected in (
-			("3时15分", "三点十五分"),
+			("3时15分", "三时十五分"),
 			("2点30分", "两点三十分"),
-			("03:15", "03:15"),
+			("03:15", "零 三:十五"),
 			("1 PM", "下午一点整"),
 			("2026/12/16", "二 零 二 六年十二月十六日"),
 			("CNY3.4", "三元四角"),

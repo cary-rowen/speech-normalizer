@@ -1,44 +1,27 @@
 """Validate recognized expressions without choosing a spoken language."""
 
 from collections.abc import Mapping
-from decimal import Decimal
 import re
 import unicodedata
 
-from .money import parse_money, SPACE_POSSESSIVE
+from .money import parse_money
 from .recognize import ascii_digits
 from .values import (
 	IPv4,
+	DottedNumber,
 	Span,
 	Date,
 	DateTime,
-	Duration,
 	Number,
-	Pair,
 	Percent,
-	Ratio,
 	Temperature,
 	Time,
 	Value,
 	Version,
 )
 
-_NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
-PERCENT_RANGE_PARTS = re.compile(
-	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))({SPACE_POSSESSIVE}[%％‰])?"
-	rf"({SPACE_POSSESSIVE}[-－−–—~～]{SPACE_POSSESSIVE})"
-	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))({SPACE_POSSESSIVE}[%％‰])"
-)
-NUMBER_RANGE_PARTS = re.compile(
-	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))"
-	rf"({SPACE_POSSESSIVE}[-－−–—~～]{SPACE_POSSESSIVE})"
-	rf"([+＋\-－−]?(?:\d++(?:[,.．]\d++)*+|[.．]\d++))"
-)
+NUMBER = re.compile(r"[+-]?(?:(?:[1-9][0-9]{0,2}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)")
 VERSION_CONTEXT = re.compile(r"(?:版本|(?<![A-Za-z0-9_])(?ai:version|build|release|v))[ :：]*$")
-_DURATION = re.compile(
-	rf"(?:时长|時長|用时|用時|耗时|耗時|剩余(?:时间)?|剩餘(?:時間)?|已播放|倒计时|倒計時|播放进度|播放進度|(?<![A-Za-z0-9_])(?ai:duration|elapsed|remaining|countdown))[ :：]*{SPACE_POSSESSIVE}$"
-)
-_RATIO = re.compile(r"(?:比例|比值|比分|(?<![A-Za-z0-9_])(?ai:ratio|score|odds))[ :：]*$")
 _TIME = re.compile(
 	r"([0-9]{1,3})(?:[:.]([0-9]{2})(?::([0-9]{2}(?:\.[0-9]+)?))?)?(?:\s*([ap])\.?m\.?)?(?:\s*(z|[+-][0-9]{2}:[0-9]{2}))?",
 	re.IGNORECASE,
@@ -81,7 +64,14 @@ def parse_ipv4(raw: str) -> IPv4 | None:
 		return None
 	parts = tuple(raw.split("."))
 	for part in parts:
-		if not part or len(part) > 3 or not part.isdecimal() or int(part) > 255:
+		if (
+			not part
+			or len(part) > 3
+			or not part.isdecimal()
+			or int(part) > 255
+			or len(part) > 1
+			and part[0] == "0"
+		):
 			return None
 	return IPv4(parts)
 
@@ -118,37 +108,11 @@ def parse_ipv4_host(raw: str) -> tuple[Span, int] | None:
 	return (Span(match.start(1), match.end(1), value), trimmed_end) if value is not None else None
 
 
-def _parse_dotted(original: str, raw: str) -> IPv4 | Version | None:
-	if "." not in raw or not raw.isascii():
-		return None
-	parts = tuple(raw.split("."))
-	if len(parts) < 3:
-		return None
-	ipv4_range = len(parts) == 4
-	for part in parts:
-		if not part.isdecimal():
-			return None
-		if ipv4_range and (len(part) > 3 or int(part) > 255):
-			ipv4_range = False
-	if ipv4_range:
-		return IPv4(parts) if original == raw else None
-	return Version(parts)
-
-
 def parse_version(raw: str, *, explicit: bool = False) -> Version | None:
 	if not raw.isascii():
 		return None
 	parts = tuple(raw.split("."))
-	if len(parts) < (2 if explicit else 3):
-		return None
-	# IPv4 uses its own digit threshold; explicit version labels keep version semantics.
-	ipv4_range = not explicit and len(parts) == 4
-	for part in parts:
-		if not part.isdecimal():
-			return None
-		if ipv4_range and (len(part) > 3 or int(part) > 255):
-			ipv4_range = False
-	if ipv4_range:
+	if len(parts) < (2 if explicit else 3) or not all(part.isdecimal() for part in parts):
 		return None
 	return Version(parts)
 
@@ -174,14 +138,6 @@ def parse_date(raw: str, *, before: str = "") -> Date | None:
 			return Date(*values)
 		if len(parts) != 3:
 			return None
-		if len(parts[0]) != 4:
-			first, second = int(parts[0]), int(parts[1])
-			if first > 12:
-				parts = [parts[2], parts[1], parts[0]]
-			elif second > 12 or first == second:
-				parts = [parts[2], parts[0], parts[1]]
-			else:
-				return None
 		if parts[0].startswith("0") or len(parts[0]) != 4 or any(len(part) > 2 for part in parts[1:]):
 			return None
 		return Date(*map(int, parts))
@@ -189,18 +145,14 @@ def parse_date(raw: str, *, before: str = "") -> Date | None:
 		return None
 
 
-def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
+def parse_time(raw: str) -> Time | None:
 	raw = ascii_digits(raw)
-	exact = not raw.endswith(("点", "點", "时", "時"))
-	if re.search("[点點时時]", raw):
+	exact = not raw.endswith(("点", "點"))
+	if re.search("[点點]", raw):
 		if ":" in raw:
 			return None
-		# Explicit hour/minute labels take precedence over the MM:SS duration convention.
-		duration = duration and not any(unit in raw for unit in "点點")
-		parts = re.split("[点點时時分秒]", raw.rstrip("分秒"))
+		parts = re.split("[点點分秒]", raw.rstrip("分秒"))
 		parts[1] = {"半": "30", "整": "00", "": "00"}.get(parts[1], parts[1])
-		if duration and len(parts) == 2:
-			parts.append("00")
 		for index, part in enumerate(parts):
 			whole, point, fraction = part.partition(".")
 			parts[index] = whole.zfill(2) + point + fraction
@@ -213,10 +165,6 @@ def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
 		return None
 	hours, minutes = int(hour), int(minute or "0")
 	try:
-		if duration:
-			if meridiem or zone:
-				return None
-			return Duration(hours, str(minutes)) if second is None else Duration(minutes, second, hours)
 		if len(hour) > 2:
 			return None
 		offset = None
@@ -239,81 +187,25 @@ def parse_time(raw: str, *, duration: bool = False) -> Time | Duration | None:
 		return None
 
 
-def _valid_range_separator(sep_raw: str, first: str, last: str) -> bool:
-	sep = sep_raw.strip()
-	if sep == "-":
-		return sep_raw == "-" and first[0] not in "+-" and last[0] not in "+-"
-	return sep in ("–", "—", "~", "～")
-
-
-def range_endpoint(raw: str) -> str | None:
-	text = ascii_digits(raw)
-	if len(text) > 4300 or not _NUMBER.fullmatch(text):
-		return None
-	whole = text.lstrip("+-").partition(".")[0].replace(",", "")
-	if len(whole) > 1 and whole.startswith("0"):
-		return None
-	return text
-
-
-def _valid_range_order(sep_raw: str, first: str, last: str) -> bool:
-	first_num = Decimal(first.replace(",", ""))
-	last_num = Decimal(last.replace(",", ""))
-	if sep_raw == "-":
-		return first_num < last_num
-	return first_num != last_num
-
-
-def parse_percent_range(raw: str) -> Pair | None:
-	match = PERCENT_RANGE_PARTS.fullmatch(raw)
-	if match is None:
-		return None
-	first_raw, first_unit_raw, sep_raw, last_raw, last_unit_raw = match.groups()
-	first = range_endpoint(first_raw)
-	last = range_endpoint(last_raw)
-	if first is None or last is None or not _valid_range_separator(sep_raw, first, last):
-		return None
-	last_unit = ascii_digits(last_unit_raw.strip())
-	if first_unit_raw is not None and ascii_digits(first_unit_raw.strip()) != last_unit:
-		return None
-	if not _valid_range_order(sep_raw, first, last):
-		return None
-	per_mille = last_unit == "‰"
-	return Pair(Percent(first, per_mille), Percent(last, per_mille), "to")
-
-
-def parse_number_range(raw: str, *, before: str = "") -> Pair | None:
-	match = NUMBER_RANGE_PARTS.fullmatch(raw)
-	if match is None:
-		return None
-	first_raw, sep_raw, last_raw = match.groups()
-	first = range_endpoint(first_raw)
-	last = range_endpoint(last_raw)
-	if first is None or last is None or not _valid_range_separator(sep_raw, first, last):
-		return None
-	if before and ("." in first or "." in last) and VERSION_CONTEXT.search(before):
-		return None
-	if not _valid_range_order(sep_raw, first, last):
-		return None
-	return Pair(Number(first), Number(last), "to")
-
-
 def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Value | None:
 	original = raw
-	if kind == "percent_range":
-		return parse_percent_range(original)
-	if kind == "number_range":
-		return parse_number_range(original, before=before)
 	raw = ascii_digits(raw)
 	if kind in ("number", "date") and "." in raw and VERSION_CONTEXT.search(before):
 		return parse_version(raw, explicit=True)
 	if kind == "number":
-		return Number(original) if raw.isdecimal() or _NUMBER.fullmatch(raw) else _parse_dotted(original, raw)
+		if raw.isdecimal() or NUMBER.fullmatch(raw):
+			return Number(original)
+		parts = tuple(raw.split("."))
+		return (
+			DottedNumber(parts)
+			if len(parts) >= 3 and all(p.isascii() and p.isdecimal() for p in parts)
+			else None
+		)
 	if kind == "money":
 		return parse_money(raw, currencies)
 	if kind in ("date", "datetime"):
 		if kind == "date":
-			return parse_version(raw) if "." in raw else parse_date(raw, before=before)
+			return parse_date(raw, before=before)
 		calendar, clock = re.split("[Tt]", raw)
 		if re.search(r"[aApP]", clock):
 			return None
@@ -323,34 +215,18 @@ def parse(kind: str, raw: str, before: str, currencies: Mapping[str, str]) -> Va
 			if calendar_value is not None and isinstance(clock_value, Time)
 			else None
 		)
-	if kind in ("time", "duration", "time_range", "ratio"):
-		if _RATIO.search(before) and re.fullmatch(r"[0-9]+[ \t]*:[ \t]*[0-9]+", raw):
-			left, right = raw.split(":")
-			try:
-				return Ratio(int(left), int(right))
-			except ValueError:
-				return None
-		if kind == "ratio":
+	if kind == "time":
+		if "-" in raw:
 			return None
-		if kind == "time":
-			# A bare negative offset also looks like a clock range; an ISO date disambiguates it.
-			if "-" in raw:
-				return None
-			value = parse_time(raw, duration=bool(_DURATION.search(before)))
-			if (
-				isinstance(value, Time)
-				and value.meridiem is None
-				and not any(unit in raw for unit in "点點时時")
-			):
-				return None
-			return value
-		# Colon sequences alone cannot distinguish clocks, citations, ratios or playback progress.
-		return None
+		value = parse_time(raw)
+		return (
+			value if isinstance(value, Time) and (value.meridiem or any(ch in raw for ch in "点點")) else None
+		)
 	if kind == "percent":
 		amount = raw[:-1].rstrip()
-		return Percent(amount, raw[-1] == "‰") if _NUMBER.fullmatch(amount) else None
+		return Percent(amount, raw[-1] == "‰") if NUMBER.fullmatch(amount) else None
 	if kind == "temperature":
 		amount = raw[:-1].rstrip()
-		if raw[-1] in ("°", "℃", "℉") and _NUMBER.fullmatch(amount):
+		if raw[-1] in ("°", "℃", "℉") and NUMBER.fullmatch(amount):
 			return Temperature(amount, "°" if raw[-1] == "°" else "℃" if raw[-1] == "℃" else "℉")
 	return None

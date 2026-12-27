@@ -66,8 +66,7 @@ class NumberPolicyTests(unittest.TestCase):
 		)
 
 	def test_slash_candidates_keep_protected_operands_whole(self):
-		# Note: 1.2.3/100 is intentionally excluded here because 1.2.3 is a recognized Version
-		# whose reading must be preserved while /100 remains protected (tested separately below).
+		# Tight slash suffixes on dotted numbers or versions (e.g. 1.2.3/100) stay protected whole.
 		for source in (
 			"/16/100",
 			"path/16/100",
@@ -108,7 +107,6 @@ class NumberPolicyTests(unittest.TestCase):
 			"03/04/26",
 			"2026/02/29",
 			"2026/13/10",
-			"03/04/2026",
 			"100/50%",
 			"100/200元",
 			"100/25℃",
@@ -126,18 +124,42 @@ class NumberPolicyTests(unittest.TestCase):
 			"16/100．5",
 		):
 			for locale in ("zh-CN", "en-US"):
-				self.assertEqual(
-					source,
-					normalize(
-						source, locale, spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
-					),
-					(source, locale),
-				)
+				with self.subTest(source=source, locale=locale):
+					self.assertEqual(
+						source,
+						normalize(
+							source,
+							locale,
+							spell_from=2,
+							preserve_integers=True,
+							preserve_unicode_numbers=True,
+						),
+						(source, locale),
+					)
+		# Year-last slash dates no longer guess day/month order and follow ordinary number policy.
+		self.assertEqual(
+			"零 三/零 四/二 零 二 六",
+			normalize(
+				"03/04/2026", "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
+			),
+		)
+		self.assertEqual(
+			"zero three/zero four/two zero two six",
+			normalize(
+				"03/04/2026", "en-US", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
+			),
+		)
+		self.assertEqual(
+			"03/04/2026",
+			normalize(
+				"03/04/2026", "zh-CN", spell_from=9, preserve_integers=True, preserve_unicode_numbers=True
+			),
+		)
 
 	def test_slash_preserves_versions_and_does_not_hijack_rhs_semantics(self):
 		cases = (
-			("1.2.3/100", "一 点 二 点 三/100", "one dot two dot three/100"),
-			("version 1.2/100", "version 一 点 二/100", "version one dot two/100"),
+			("1.2.3/100", "1.2.3/100", "1.2.3/100"),
+			("version 1.2/100", "version 1.2/100", "version 1.2/100"),
 			("v1.2/100", "v1.2/100", "v1.2/100"),
 			(
 				"192.168.10.1/24",
@@ -374,17 +396,18 @@ class NumberPolicyTests(unittest.TestCase):
 			"３–１４％",
 		):
 			for locale, threshold in product(("zh-CN", "en-US"), (2, 4)):
-				self.assertEqual(
-					source,
-					normalize(
+				with self.subTest(source=source, locale=locale, threshold=threshold):
+					self.assertEqual(
 						source,
-						locale,
-						spell_from=threshold,
-						preserve_integers=True,
-						preserve_unicode_numbers=True,
-					),
-					(source, locale, threshold),
-				)
+						normalize(
+							source,
+							locale,
+							spell_from=threshold,
+							preserve_integers=True,
+							preserve_unicode_numbers=True,
+						),
+						(source, locale, threshold),
+					)
 		self.assertEqual(
 			"10%℃ 二 零 零",
 			normalize(
@@ -398,9 +421,15 @@ class NumberPolicyTests(unittest.TestCase):
 			),
 		)
 		self.assertEqual(
-			"百分之三至百分之十四 二十五摄氏度",
+			"3-一 四% 二十五摄氏度",
 			normalize(
 				"3-14% 25℃", "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
+			),
+		)
+		self.assertEqual(
+			"百分之三-百分之十四 二十五摄氏度",
+			normalize(
+				"3%-14% 25℃", "zh-CN", spell_from=2, preserve_integers=True, preserve_unicode_numbers=True
 			),
 		)
 
@@ -421,12 +450,32 @@ class NumberPolicyTests(unittest.TestCase):
 				return "one hundred"
 			return en_small[n] if n < 20 else en_tens[n // 10] + (" " + en_small[n % 10] if n % 10 else "")
 
+		def plain(n, threshold, words):
+			raw = str(n)
+			return " ".join(words[int(d)] for d in raw) if len(raw) >= threshold else raw
+
 		for left, right, separator, threshold in product(range(101), range(101), ("-", "–"), (2, 4)):
 			source = f"{left}{separator}{right}%"
-			valid = left < right if separator == "-" else left != right
+			for locale, words in (("zh-CN", zh_digits), ("en-US", en_small)):
+				expected = f"{plain(left, threshold, words)}{separator}{plain(right, threshold, words)}%"
+				self.assertEqual(
+					expected,
+					normalize(
+						source,
+						locale,
+						spell_from=threshold,
+						preserve_integers=True,
+						preserve_unicode_numbers=True,
+					),
+					(source, locale, threshold),
+				)
+		for left, right, separator, threshold in product(
+			(0, 1, 5, 10, 14, 50, 99, 100), (0, 1, 5, 10, 14, 50, 99, 100), ("-", "–"), (2, 4)
+		):
+			source = f"{left}%{separator}{right}%"
 			for locale, expected in (
-				("zh-CN", f"百分之{zh(left)}至百分之{zh(right)}" if valid else source),
-				("en-US", f"{en(left)} percent to {en(right)} percent" if valid else source),
+				("zh-CN", f"百分之{zh(left)}{separator}百分之{zh(right)}"),
+				("en-US", f"{en(left)} percent{separator}{en(right)} percent"),
 			):
 				self.assertEqual(
 					expected,

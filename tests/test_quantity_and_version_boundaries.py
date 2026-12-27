@@ -16,7 +16,7 @@ class QuantityAndVersionBoundaryTests(unittest.TestCase):
 			for separator in ("-", " - ", "~", " ～ "):
 				text = head + separator + "1.3-1.4"
 				self.assertEqual(text, normalize(text, "en-US", spell_from=2, preserve_integers=True))
-		self.assertEqual("one point two to one point three", normalize("1.2-1.3", "en-US"))
+		self.assertEqual("one point two-one point three", normalize("1.2-1.3", "en-US"))
 		self.assertEqual("v one dot two, one point three", normalize("v1.2, 1.3", "en-US"))
 
 	def test_complete_slash_operands_and_repeated_timezone_signs(self):
@@ -33,34 +33,37 @@ class QuantityAndVersionBoundaryTests(unittest.TestCase):
 			for space in ("", " ", "\t", "\u00a0", "\u3000"):
 				for middle in (sign, sign + space + "–"):
 					text = "10%" + space + middle + space + "20%"
-					is_range = middle == sign and (
-						sign in ("–", "—", "~", "～") or (sign == "-" and space == "")
-					)
-					for locale, spoken in (
-						("zh-CN", "百分之十至百分之二十"),
-						("en-US", "ten percent to twenty percent"),
+					independent = middle == sign and sign in ("-", "–", "—", "~", "～")
+					for locale, first, second in (
+						("zh-CN", "百分之十", "百分之二十"),
+						("en-US", "ten percent", "twenty percent"),
 					):
-						expected = spoken if is_range else text
-						self.assertEqual(
-							expected, normalize(text, locale, spell_from=2, preserve_integers=True), text
-						)
+						expected = f"{first}{space}{sign}{space}{second}" if independent else text
+						with self.subTest(text=text, locale=locale):
+							self.assertEqual(
+								expected, normalize(text, locale, spell_from=2, preserve_integers=True), text
+							)
 		for sign in ("-", "–", "—", "~", "～"):
 			for space in ("", " "):
 				text = "20%" + space + sign + space + "10%"
-				is_range = sign in ("–", "—", "~", "～")
-				for locale, spoken in (
-					("zh-CN", "百分之二十至百分之十"),
-					("en-US", "twenty percent to ten percent"),
+				for locale, first, second in (
+					("zh-CN", "百分之二十", "百分之十"),
+					("en-US", "twenty percent", "ten percent"),
 				):
-					expected = spoken if is_range else text
-					self.assertEqual(
-						expected, normalize(text, locale, spell_from=2, preserve_integers=True), text
-					)
+					with self.subTest(text=text, locale=locale):
+						self.assertEqual(
+							f"{first}{space}{sign}{space}{second}",
+							normalize(text, locale, spell_from=2, preserve_integers=True),
+							text,
+						)
 				equal = "20%" + space + sign + space + "20%"
-				for locale in ("zh-CN", "en-US"):
-					self.assertEqual(
-						equal, normalize(equal, locale, spell_from=2, preserve_integers=True), equal
-					)
+				for locale, unit in (("zh-CN", "百分之二十"), ("en-US", "twenty percent")):
+					with self.subTest(text=equal, locale=locale):
+						self.assertEqual(
+							f"{unit}{space}{sign}{space}{unit}",
+							normalize(equal, locale, spell_from=2, preserve_integers=True),
+							equal,
+						)
 		for separator in (",", ", ", ":", "：", ". ", " ", "\t", "\u3000"):
 			self.assertEqual(
 				"百分之五十" + separator + "百分之二十", normalize("50%" + separator + "20%", "zh-CN")
@@ -89,23 +92,23 @@ class QuantityAndVersionBoundaryTests(unittest.TestCase):
 			"百分之五十:十二点三十分",
 			normalize("50%:12点30分", "zh-CN", spell_from=2, preserve_integers=True),
 		)
-		self.assertEqual("duration:twelve minutes thirty seconds", normalize("duration:12:30", "en-US"))
-		self.assertEqual("ratio:twelve to thirty", normalize("ratio:12:30", "en-US"))
+		self.assertEqual("duration:twelve:thirty", normalize("duration:12:30", "en-US"))
+		self.assertEqual("ratio:twelve:thirty", normalize("ratio:12:30", "en-US"))
 		self.assertEqual(
-			"duration:twelve minutes thirty seconds, fifty percent",
+			"duration:twelve:thirty, fifty percent",
 			normalize("duration:12:30, 50%", "en-US"),
 		)
-		self.assertEqual("ratio:twelve to thirty, two point five", normalize("ratio:12:30, 2.5", "en-US"))
+		self.assertEqual("ratio:twelve:thirty, two point five", normalize("ratio:12:30, 2.5", "en-US"))
 		self.assertEqual(
 			"one yuan—\nfifty percent",
 			normalize("¥1—\n50%", "en-US", currencies={"¥": "CNY"}),
 		)
 		self.assertEqual(
-			"one yuan to two yuan—\ntwo point five",
+			"one yuan—two yuan—\ntwo point five",
 			normalize("¥1—¥2—\n2.5", "en-US", currencies={"¥": "CNY"}),
 		)
 		self.assertEqual("one point two-v one dot three", normalize("1.2-v1.3", "en-US"))
-		self.assertEqual("app1.2-v one dot three.zip", normalize("app1.2-v1.3.zip", "en-US"))
+		self.assertEqual("app1.2-v1.3.zip", normalize("app1.2-v1.3.zip", "en-US"))
 
 	def test_version_ranges_and_non_ascii_scale_folding_stay_consistent(self):
 		for op in ("-", "+", "－", "＋", "−", "–", "—", "~", "～"):
@@ -120,9 +123,7 @@ class QuantityAndVersionBoundaryTests(unittest.TestCase):
 						self.assertEqual(
 							text, normalize(text, locale, spell_from=2, preserve_integers=True), text
 						)
-		self.assertEqual(
-			"app2-zero dot one dot one two.zip", normalize("app2-0.1.12.zip", "en-US", preserve_integers=True)
-		)
+		self.assertEqual("app2-0.1.12.zip", normalize("app2-0.1.12.zip", "en-US", preserve_integers=True))
 		for text in ("$100 thou\u017fand", "¥100 + -20.5", "¥100 / -20.5", "$100 + -50%"):
 			for locale in ("zh-CN", "en-US"):
 				self.assertEqual(

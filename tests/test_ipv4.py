@@ -3,7 +3,7 @@
 from pathlib import Path
 import unittest
 
-from speech_normalizer import ALL_RULES, IPv4, Number, Version, normalize, read, scan
+from speech_normalizer import ALL_RULES, DottedNumber, IPv4, Number, Version, normalize, read, scan
 
 
 class IPv4Tests(unittest.TestCase):
@@ -25,7 +25,9 @@ class IPv4Tests(unittest.TestCase):
 
 	def test_value_and_rules(self):
 		value = IPv4(("192", "168", "10", "1"))
-		self.assertEqual(value, list(scan("192.168.10.1"))[0].value)
+		dotted = DottedNumber(("192", "168", "10", "1"))
+		self.assertEqual(dotted, list(scan("192.168.10.1"))[0].value)
+		self.assertEqual(value, list(scan("192.168.10.1:80"))[0].value)
 		self.assertEqual(
 			"一百九十二 点 一百六十八 点 十 点 一", read(value, "zh-CN", spell_from=4, preserve_integers=True)
 		)
@@ -34,14 +36,20 @@ class IPv4Tests(unittest.TestCase):
 			read(value, "yue-Hant-HK", spell_from=4, preserve_integers=True),
 		)
 		self.assertEqual(
+			"一百九十二 点 一百六十八 点 十 点 一",
+			read(dotted, "zh-CN", spell_from=4, preserve_integers=True),
+		)
+		self.assertEqual(
 			"一 九 二 點 一 六 八 點 十 點 一",
 			normalize("192.168.10.1", "yue-Hant-HK", spell_from=3, preserve_integers=True),
 		)
 		self.assertEqual(
-			"192.168.10.1", normalize("192.168.10.1", "zh-CN", enabled_rules={"version", "number"})
+			"192.168.10.1", normalize("192.168.10.1", "zh-CN", enabled_rules={"version", "ipv4"})
+		)
+		self.assertEqual(
+			"192.168.10.1", normalize("192.168.10.1", "zh-CN", enabled_rules=ALL_RULES - {"number"})
 		)
 		for text in (
-			"192.168.10.1",
 			"192.168.10.1:80",
 			"192.168.10.1/24",
 			"http://192.168.10.1/path",
@@ -53,8 +61,13 @@ class IPv4Tests(unittest.TestCase):
 					[(s.start, s.end) for s in scan(text)],
 					[(s.start, s.end) for s in scan(text, enabled_rules=ALL_RULES - {"ipv4"})],
 				)
-		self.assertIsInstance(list(scan("256.168.10.1"))[0].value, Version)
+		self.assertIsInstance(list(scan("256.168.10.1"))[0].value, DottedNumber)
+		self.assertIsInstance(list(scan("v256.168.10.1"))[1].value, Version)
 		self.assertIsInstance(list(scan("1.23"))[0].value, Number)
+		for text in ("http://192.168.01.1/a", "192.168.01.1:80", "192.168.01.1/24"):
+			with self.subTest(text=text):
+				self.assertEqual(text, normalize(text, "zh-CN", spell_from=2, preserve_integers=True))
+				self.assertFalse(any(s.value is not None for s in scan(text)))
 		for parts in (
 			("1", "2", "3"),
 			("256", "2", "3", "4"),
@@ -64,6 +77,9 @@ class IPv4Tests(unittest.TestCase):
 		):
 			with self.assertRaises(ValueError):
 				IPv4(parts)
+		for parts in ((), ("1",), ("1", "2"), ("1", "2", ""), ("１", "2", "3"), ("-1", "2", "3")):
+			with self.assertRaises(ValueError):
+				DottedNumber(parts)
 
 	def test_uri_source_offsets_and_trailing_punctuation(self):
 		text = "😀 https://user:pass@192.168.10.1:80/a1234?q=1.2.3.4"
